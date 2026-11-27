@@ -52,7 +52,7 @@ make dist
 ```
 
 `dist/apps/cdplayer/` (`boot.dol`, `meta.xml`, `icon.png`) goes on the SD card
-under `/apps/`. You need devkitPPC, libogc and Python 3
+under `/apps/`. You need devkitPPC, libogc2 and Python 3
 with Pillow (for the icon).
 
 The first build runs `tools/build-mbedtls.sh`. It downloads mbedTLS 3.6.7,

@@ -36,7 +36,7 @@ MB=$SRC/mbedtls-$MBEDTLS_VER
 mkdir -p "$BUILD" "$PREFIX/lib" "$PREFIX/include"
 for src in "$MB"/library/*.c; do
 	"$GCC" -Os -Wall -DGEKKO -mrvl -mcpu=750 -meabi -mhard-float \
-		-I"$DEVKITPRO/libogc/include" -I"$MB/include" -I"$MB/library" \
+		-I"$DEVKITPRO/libogc2/wii/include" -I"$MB/include" -I"$MB/library" \
 		-DMBEDTLS_CONFIG_FILE="\"$ROOT/config/mbedtls_wii.h\"" \
 		-c "$src" -o "$BUILD/$(basename "${src%.c}").o"
 done

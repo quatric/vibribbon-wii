@@ -19,7 +19,7 @@ FW    := $(BUILD)/psxrecomp
 RT    := $(FW)/runtime
 GEN   := $(BUILD)/gen
 OBJ   := $(BUILD)/obj
-LIBOGC := /opt/devkitpro/libogc
+LIBOGC := /opt/devkitpro/libogc2/wii
 
 MACH := -mrvl -mcpu=750 -meabi -mhard-float
 DEFS := -DPSX_NO_DEBUG_TOOLS -DPSX_WII=1 $(if $(EXIT_SECONDS),-DVIB_EXIT_SECONDS=$(EXIT_SECONDS))
@@ -27,7 +27,7 @@ INC  := -Isource/shim -Isource -I$(RT)/include -I$(GEN)/main -I$(FW)/recompiler/
         -I$(BUILD)/libwiiinput/include -I$(LIBOGC)/include -I/opt/devkitpro/portlibs/ppc/include -I/opt/devkitpro/portlibs/wii/include
 CFLAGS   := -O2 $(MACH) $(DEFS) $(INC) -ffunction-sections -fdata-sections -Wno-unused-result
 CXXFLAGS := $(CFLAGS) -std=gnu++17
-LDFLAGS  := $(MACH) -Wl,--gc-sections -L$(BUILD)/libwiiinput/lib -L$(LIBOGC)/lib/wii -L/opt/devkitpro/portlibs/ppc/lib -L/opt/devkitpro/portlibs/wii/lib
+LDFLAGS  := $(MACH) -Wl,--gc-sections -L$(BUILD)/libwiiinput/lib -L$(LIBOGC)/lib -L/opt/devkitpro/portlibs/ppc/lib -L/opt/devkitpro/portlibs/wii/lib
 LIBS     := -linput-wii -lwiikeyboard -lfat -lz -lwiiuse -lbte -logc -lm
 
 RT_C := memory gpu gpu_sw_renderer gpu_render gpu_vram_dirty dma dma_gpu_ll timers \

@@ -10,7 +10,7 @@ the C is generated from it on your machine.
 
 ## Build
 
-Needs devkitPPC, libogc, CMake, Ninja, Python 3 and `gh`.
+Needs devkitPPC, libogc2, CMake, Ninja, Python 3 and `gh`.
 
 ```sh
 scripts/gen.sh "/path/to/Vib-Ribbon (Europe) (En,Fr,De,Es,It) (Track 1).bin"

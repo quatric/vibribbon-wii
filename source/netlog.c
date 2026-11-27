@@ -399,7 +399,7 @@ static void *net_main(void *arg)
 	int inlen = 0;
 
 	while (!quit) {
-		if (if_config(local, mask, gw, true, 5) >= 0 && local[0])
+		if (if_config(local, mask, gw, true) >= 0 && local[0])
 			break;
 		dlog("net: no network yet, retrying");
 		sleep(5);

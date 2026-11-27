@@ -33,7 +33,7 @@ static void *xfb;
 static GXRModeObj *rmode;
 static volatile bool want_exit, want_poweroff;
 
-static void reset_cb(u32 irq, void *ctx) { want_exit = true; }
+static void reset_cb(void) { want_exit = true; }
 static void power_cb(void) { want_poweroff = true; }
 static void wpad_power_cb(s32 chan) { want_poweroff = true; }
 
