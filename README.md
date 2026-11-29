@@ -127,3 +127,11 @@ If you have no network, the same log is written to `sd:/cdplayer.log`.
   other USB port.
 * **Tray won't close from the app.** Slim drives have spring-loaded trays and
   can't pull them back in, so push it shut by hand. Eject still works.
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
