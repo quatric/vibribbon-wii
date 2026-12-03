@@ -563,7 +563,7 @@ int usbcd_read_toc(cd_toc_t *toc)
 		/* CD-Extra (Blue Book): last audio track is followed by a session
 		 * gap of 11400 sectors before the data track. */
 		if (!TRACK_IS_DATA(t) && i + 1 < (u32)toc->count && TRACK_IS_DATA(&toc->tracks[i + 1]) &&
-		    end - t->lba > 11400)
+		    end > t->lba && end - t->lba > 11400)
 			end -= 11400;
 		t->length = end > t->lba ? end - t->lba : 0;
 		if (!TRACK_IS_DATA(t))
@@ -625,7 +625,7 @@ int usbcd_read_cdtext(cd_text_t *txt)
 				alen = 0;
 			}
 			for (k = 0; k < 12; k++) {
-				char ch = pk[4 + k];
+				u8 ch = pk[4 + k];
 				if (ch == 0) {
 					acc[alen] = 0;
 					/* a lone TAB means "same as previous track" */

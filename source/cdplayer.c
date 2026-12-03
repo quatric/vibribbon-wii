@@ -228,7 +228,7 @@ static int slots_ready(void)
 static void render(s16 *out)
 {
 	play_state_t ps;
-	bool tone;
+	bool tone, underrun_hit = false;
 	int vol, n = 0;
 
 	LWP_MutexLock(state_lock);
@@ -288,14 +288,21 @@ static void render(s16 *out)
 				finished = true;
 			} else if (!in_underrun) {
 				in_underrun = true;
-				st.underruns++;
-				dlog("audio: buffer underrun (%u)", st.underruns);
+				underrun_hit = true;
 			}
 		} else {
 			in_underrun = false;
 		}
 	}
 	LWP_MutexUnlock(ring_lock);
+
+	if (underrun_hit) {
+		u32 u;
+		LWP_MutexLock(state_lock);
+		u = ++st.underruns;
+		LWP_MutexUnlock(state_lock);
+		dlog("audio: buffer underrun (%u)", u);
+	}
 
 	if (n < OUT_FRAMES)
 		memset(out + n * 2, 0, (OUT_FRAMES - n) * 4);
@@ -567,7 +574,7 @@ static void do_cmd(player_cmd_t cmd, int arg)
 		if (st.play == PLAY_STOPPED)
 			break;
 		cur = current_track();
-		if (cur >= 0) {
+		if (cur >= 0 && cur < toc.count && toc.tracks[cur].length > 0) {
 			cd_track_t *t = &toc.tracks[cur];
 			s32 nl = (s32)heard_lba + arg * CD_FRAMES_PER_SEC;
 			if (nl < (s32)t->lba) nl = t->lba;
@@ -598,18 +605,26 @@ static void do_cmd(player_cmd_t cmd, int arg)
 		LWP_MutexUnlock(state_lock);
 		break;
 	case CMD_REPEAT:
+		LWP_MutexLock(state_lock);
 		st.repeat = (st.repeat + 1) % 3;
+		LWP_MutexUnlock(state_lock);
 		break;
 	case CMD_SHUFFLE:
+		LWP_MutexLock(state_lock);
 		st.shuffle = !st.shuffle;
+		LWP_MutexUnlock(state_lock);
 		build_order(current_track());
 		break;
 	case CMD_SPEED:
+		LWP_MutexLock(state_lock);
 		st.speed = arg;
+		LWP_MutexUnlock(state_lock);
 		dlog("speed: %u kB/s -> %d", st.speed, usbcd_set_speed(arg ? arg : 0xFFFF));
 		break;
 	case CMD_SWAP:
+		LWP_MutexLock(state_lock);
 		st.swap = !st.swap;
+		LWP_MutexUnlock(state_lock);
 		dlog("audio: byte swap %s", st.swap ? "on" : "off");
 		break;
 	case CMD_TONE:
@@ -663,12 +678,16 @@ static void read_chunk(void)
 		}
 	}
 	ms = now_ms() - t0;
+	LWP_MutexLock(state_lock);
 	read_ms_total += ms;
 	read_count++;
+	LWP_MutexUnlock(state_lock);
 
 	if (r != USBCD_OK) {
 		cd_sense_t se = usbcd_last_sense();
+		LWP_MutexLock(state_lock);
 		st.read_errors++;
+		LWP_MutexUnlock(state_lock);
 		dlog("read: lba %u x%u failed %d (%x/%02x/%02x %s)", rd_lba, n, r, se.key, se.asc, se.ascq,
 		     usbcd_sense_str(se));
 		if (r == USBCD_ENODEV || (r == USBCD_CHECK && se.key == 0x02 && se.asc == 0x3A)) {
@@ -745,6 +764,7 @@ static void *drive_main(void *arg)
 				if (usbcd_probe()) {
 					LWP_MutexLock(state_lock);
 					strncpy(st.drive_name, usbcd_name(), sizeof(st.drive_name) - 1);
+					st.drive_name[sizeof(st.drive_name) - 1] = 0;
 					LWP_MutexUnlock(state_lock);
 					set_drive(DRIVE_NO_DISC);
 					set_msg("Drive found");
@@ -816,6 +836,14 @@ void player_init(void)
 
 	for (i = 0; i < NSLOTS; i++) {
 		slots[i].pcm = memalign(32, SLOT_BYTES);
+		if (!slots[i].pcm) {
+			dlog("player: failed to allocate slot %d", i);
+			while (--i >= 0) {
+				free(slots[i].pcm);
+				slots[i].pcm = NULL;
+			}
+			return;
+		}
 		memset(slots[i].pcm, 0, SLOT_BYTES);
 		slots[i].state = SLOT_FREE;
 	}
@@ -836,6 +864,8 @@ void player_init(void)
 
 void player_shutdown(void)
 {
+	int i;
+
 	quit = true;
 	if (drive_thread != LWP_THREAD_NULL)
 		LWP_JoinThread(drive_thread, NULL);
@@ -845,6 +875,10 @@ void player_shutdown(void)
 	}
 	AUDIO_StopDMA();
 	AUDIO_RegisterDMACallback(NULL);
+	for (i = 0; i < NSLOTS; i++) {
+		free(slots[i].pcm);
+		slots[i].pcm = NULL;
+	}
 }
 
 void player_cmd(player_cmd_t cmd, int arg)

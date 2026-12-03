@@ -50,6 +50,8 @@ static void dirname_of(const char *path, char *out, size_t n)
     out[len] = 0;
 }
 
+void iso_close(void *h);
+
 void *iso_open(const char *path)
 {
     disc_t *d = (disc_t *)calloc(1, sizeof(*d));
@@ -63,6 +65,7 @@ void *iso_open(const char *path)
         if (!f) { free(d); return NULL; }
         fseek(f, 0, SEEK_END);
         long sz = ftell(f);
+        if (sz < 0) { fclose(f); free(d); return NULL; }
         d->seg[0].f = f;
         d->seg[0].raw = (sz % 2352) == 0;
         d->seg[0].mode2 = d->seg[0].raw;
@@ -97,9 +100,10 @@ void *iso_open(const char *path)
             snprintf(full, sizeof(full), "%s%s", dir, q1 + 1);
             seg_t *s = &d->seg[d->nseg];
             s->f = fopen(full, "rb");
-            if (!s->f) { fclose(cue); return NULL; }
+            if (!s->f) { fclose(cue); iso_close(d); return NULL; }
             fseek(s->f, 0, SEEK_END);
             long sz = ftell(s->f);
+            if (sz < 0) sz = 0;
             s->raw = 1;
             s->mode2 = 0;
             s->count = (uint32_t)(sz / 2352);

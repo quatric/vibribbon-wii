@@ -11,7 +11,6 @@
 static void *s_xfb[2];
 static int s_fb;
 static GXRModeObj *s_rmode;
-static uint32_t s_ycbcr_lut[32768];   /* RGB555 -> one YCbCr pixel (Y Cb Y Cr uses pairs) */
 
 static uint32_t rgb555_to_ycbcr_pair(uint16_t a, uint16_t b)
 {
@@ -91,8 +90,6 @@ void wii_fatal(const char *fmt, ...)
 
 void wii_present(const uint16_t *vram, int x, int y, int w, int h)
 {
-    static int lut_ready;
-    if (!lut_ready) lut_ready = 1;   /* pair conversion is done inline below */
     if (w <= 0 || h <= 0) return;
 
     uint32_t *dst = (uint32_t *)s_xfb[s_fb ^ 1];

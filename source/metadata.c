@@ -144,9 +144,15 @@ static void credit_str(const jnode *ac, char *out, int cap)
 	const jnode *c;
 
 	if (ac && ac->type == J_ARR) {
-		for (c = ac->child; c; c = c->next)
-			n += snprintf(tmp + n, sizeof(tmp) - n > 0 ? sizeof(tmp) - n : 0, "%s%s",
-			              json_str(c, "name"), json_str(c, "joinphrase"));
+		for (c = ac->child; c && n < (int)sizeof(tmp) - 1; c = c->next) {
+			int w = snprintf(tmp + n, sizeof(tmp) - n, "%s%s",
+			                 json_str(c, "name"), json_str(c, "joinphrase"));
+			if (w < 0)
+				break;
+			n += w;
+			if (n >= (int)sizeof(tmp))
+				n = sizeof(tmp) - 1;
+		}
 	}
 	to_ascii(tmp, out, cap);
 }
@@ -277,8 +283,14 @@ meta_state_t meta_lookup(int first, int last, u32 leadout, const u32 *offsets, c
 	meta_discid(first, last, leadout, offsets, discid);
 	n = snprintf(url, sizeof(url), MB_HOST "/ws/2/discid/%s?fmt=json&inc=artist-credits+recordings&toc=%d+%d+%u",
 	             discid, first, last, leadout);
-	for (i = 0; i <= last - first; i++)
-		n += snprintf(url + n, sizeof(url) - n, "+%u", offsets[i]);
+	if (n < 0 || n >= (int)sizeof(url))
+		goto out;
+	for (i = 0; i <= last - first; i++) {
+		int w = snprintf(url + n, sizeof(url) - n, "+%u", offsets[i]);
+		if (w < 0 || w >= (int)sizeof(url) - n)
+			goto out;
+		n += w;
+	}
 
 	for (attempt = 0; attempt < 3; attempt++) {
 		code = mb_get(url, &body);

@@ -258,6 +258,8 @@ static int parse_url(const char *url, bool *tls, char *host, size_t host_len, in
 	host[end - p] = 0;
 	if (*end == ':') {
 		*port = atoi(end + 1);
+		if (*port <= 0 || *port > 65535)
+			return -1;
 		end += strcspn(end, "/");
 	}
 	*path = *end ? end : "/";
@@ -270,17 +272,22 @@ static int dechunk(char *body, size_t len, size_t *out_len)
 
 	while (r < len) {
 		char *line_end = strstr(body + r, "\r\n");
+		char *endp;
 		size_t size;
 		if (!line_end)
 			return -1;
-		size = strtoul(body + r, NULL, 16);
+		size = strtoul(body + r, &endp, 16);
+		if (endp == body + r)
+			return -1;
 		r = line_end - body + 2;
 		if (size == 0)
 			break;
-		if (r + size > len)
+		if (size > len - r)
 			return -1;
 		memmove(body + w, body + r, size);
 		w += size;
+		if (len - (r + size) < 2)
+			return -1;
 		r += size + 2;
 	}
 	body[w] = 0;
@@ -335,6 +342,10 @@ int http_get(const char *url, const char *user_agent, size_t max_body, char **bo
 	}
 
 	buf = malloc(cap + 1);
+	if (!buf) {
+		snprintf(err, err_len, "out of memory");
+		goto done;
+	}
 	for (;;) {
 		int r;
 		if (got + 4096 > cap) {
