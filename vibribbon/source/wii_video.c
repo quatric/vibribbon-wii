@@ -21,8 +21,10 @@ static uint32_t rgb555_to_ycbcr_pair(uint16_t a, uint16_t b)
     int r = (r1 + r2) >> 1, g = (g1 + g2) >> 1, bl = (b1 + b2) >> 1;
     int cb = 128 + (-169 * r - 331 * g + 500 * bl) / 1000;
     int cr = 128 + (500 * r - 419 * g - 81 * bl) / 1000;
-    if (cb < 0) cb = 0; if (cb > 255) cb = 255;
-    if (cr < 0) cr = 0; if (cr > 255) cr = 255;
+    if (cb < 0) cb = 0;
+    if (cb > 255) cb = 255;
+    if (cr < 0) cr = 0;
+    if (cr > 255) cr = 255;
     return ((uint32_t)y1 << 24) | ((uint32_t)cb << 16) | ((uint32_t)y2 << 8) | (uint32_t)cr;
 }
 
@@ -70,8 +72,8 @@ void wii_dump_ppm(const uint16_t *vram, int x, int y, int w, int h, const char *
     for (int j = 0; j < h; j++)
         for (int i = 0; i < w; i++) {
             uint16_t p = vram[((y + j) & 511) * 1024 + ((x + i) & 1023)];
-            uint8_t rgb[3] = { (uint8_t)((p & 31) << 3), (uint8_t)(((p >> 5) & 31) << 3),
-                               (uint8_t)(((p >> 10) & 31) << 3) };
+            uint8_t rgb[3] = {(uint8_t)((p & 31) << 3), (uint8_t)(((p >> 5) & 31) << 3),
+                              (uint8_t)(((p >> 10) & 31) << 3)};
             fwrite(rgb, 1, 3, f);
         }
     fclose(f);
@@ -85,7 +87,8 @@ void wii_fatal(const char *fmt, ...)
     vprintf(fmt, ap);
     va_end(ap);
     printf("\n\nPress HOME to exit.\n");
-    for (;;) VIDEO_WaitVSync();
+    for (;;)
+        VIDEO_WaitVSync();
 }
 
 void wii_present(const uint16_t *vram, int x, int y, int w, int h)
@@ -93,7 +96,7 @@ void wii_present(const uint16_t *vram, int x, int y, int w, int h)
     if (w <= 0 || h <= 0) return;
 
     uint32_t *dst = (uint32_t *)s_xfb[s_fb ^ 1];
-    const int dw = s_rmode->fbWidth / 2;          /* pixel pairs per line */
+    const int dw = s_rmode->fbWidth / 2; /* pixel pairs per line */
     const int dh = s_rmode->xfbHeight;
     for (int dy = 0; dy < dh; dy++) {
         const int sy = y + (dy * h) / dh;
