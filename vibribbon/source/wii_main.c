@@ -11,12 +11,12 @@
 
 int main(int argc, char **argv)
 {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
     SYS_STDIO_Report(true);
     VIDEO_Init();
     wii_video_init();
-    if (!fatInitDefault())
-        wii_fatal("SD card not found");
+    if (!fatInitDefault()) wii_fatal("SD card not found");
     WPAD_Init();
     wii_run_game();
     return 0;

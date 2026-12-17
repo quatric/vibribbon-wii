@@ -13,16 +13,16 @@
 
 typedef struct {
     FILE *f;
-    uint32_t start;     /* first disc sector in this file */
+    uint32_t start; /* first disc sector in this file */
     uint32_t count;
-    int raw;            /* 2352-byte sectors */
-    int mode2;          /* MODE2/2352 data: user data starts at byte 24 */
+    int raw;   /* 2352-byte sectors */
+    int mode2; /* MODE2/2352 data: user data starts at byte 24 */
 } seg_t;
 
 typedef struct {
     int audio;
-    uint32_t start;     /* INDEX 01, disc relative */
-    uint32_t pregap;    /* INDEX 00, disc relative (or INDEX 01) */
+    uint32_t start;  /* INDEX 01, disc relative */
+    uint32_t pregap; /* INDEX 00, disc relative (or INDEX 01) */
 } trk_t;
 
 typedef struct {
@@ -62,10 +62,17 @@ void *iso_open(const char *path)
 
     if (!is_cue) {
         FILE *f = fopen(path, "rb");
-        if (!f) { free(d); return NULL; }
+        if (!f) {
+            free(d);
+            return NULL;
+        }
         fseek(f, 0, SEEK_END);
         long sz = ftell(f);
-        if (sz < 0) { fclose(f); free(d); return NULL; }
+        if (sz < 0) {
+            fclose(f);
+            free(d);
+            return NULL;
+        }
         d->seg[0].f = f;
         d->seg[0].raw = (sz % 2352) == 0;
         d->seg[0].mode2 = d->seg[0].raw;
@@ -78,18 +85,22 @@ void *iso_open(const char *path)
     }
 
     FILE *cue = fopen(path, "r");
-    if (!cue) { free(d); return NULL; }
+    if (!cue) {
+        free(d);
+        return NULL;
+    }
     char dir[256];
     dirname_of(path, dir, sizeof(dir));
 
     char line[512];
-    int cur = 0;                 /* current track number, 0 = none */
-    uint32_t file_start = 0;     /* disc sector where the current FILE begins */
+    int cur = 0;             /* current track number, 0 = none */
+    uint32_t file_start = 0; /* disc sector where the current FILE begins */
     int have_idx1[MAX_TRK + 1] = {0};
 
     while (fgets(line, sizeof(line), cue)) {
         char *p = line;
-        while (isspace((unsigned char)*p)) p++;
+        while (isspace((unsigned char)*p))
+            p++;
 
         if (!strncasecmp(p, "FILE", 4)) {
             char *q1 = strchr(p, '"');
@@ -100,7 +111,11 @@ void *iso_open(const char *path)
             snprintf(full, sizeof(full), "%s%s", dir, q1 + 1);
             seg_t *s = &d->seg[d->nseg];
             s->f = fopen(full, "rb");
-            if (!s->f) { fclose(cue); iso_close(d); return NULL; }
+            if (!s->f) {
+                fclose(cue);
+                iso_close(d);
+                return NULL;
+            }
             fseek(s->f, 0, SEEK_END);
             long sz = ftell(s->f);
             if (sz < 0) sz = 0;
@@ -117,9 +132,7 @@ void *iso_open(const char *path)
             cur = n;
             if (n > d->ntrk) d->ntrk = n;
             d->trk[n].audio = !strncasecmp(mode, "AUDIO", 5);
-            if (d->nseg > 0 && !d->trk[n].audio &&
-                !strncasecmp(mode, "MODE2", 5))
-                d->seg[d->nseg - 1].mode2 = 1;
+            if (d->nseg > 0 && !d->trk[n].audio && !strncasecmp(mode, "MODE2", 5)) d->seg[d->nseg - 1].mode2 = 1;
         } else if (!strncasecmp(p, "INDEX", 5) && cur && d->nseg) {
             unsigned idx = 0;
             char msf[32];
@@ -145,8 +158,7 @@ void *iso_open(const char *path)
 static seg_t *find_seg(disc_t *d, uint32_t lba)
 {
     for (int i = 0; i < d->nseg; i++)
-        if (lba >= d->seg[i].start && lba < d->seg[i].start + d->seg[i].count)
-            return &d->seg[i];
+        if (lba >= d->seg[i].start && lba < d->seg[i].start + d->seg[i].count) return &d->seg[i];
     return NULL;
 }
 
@@ -173,15 +185,28 @@ int iso_read_raw_sector(void *h, uint32_t lba, uint8_t *buf, int size)
 
 int iso_read_subq(void *h, uint32_t lba, uint8_t *buf, int size, int *valid)
 {
-    (void)h; (void)lba; (void)buf; (void)size;
+    (void)h;
+    (void)lba;
+    (void)buf;
+    (void)size;
     if (valid) *valid = 0;
-    return 0;                       /* no sub-channel data in .bin dumps */
+    return 0; /* no sub-channel data in .bin dumps */
 }
 
-int iso_has_subq_replacements(void *h) { (void)h; return 0; }
+int iso_has_subq_replacements(void *h)
+{
+    (void)h;
+    return 0;
+}
 
-uint32_t iso_sector_count(void *h) { return h ? ((disc_t *)h)->total : 0; }
-int iso_track_count(void *h) { return h ? ((disc_t *)h)->ntrk : 1; }
+uint32_t iso_sector_count(void *h)
+{
+    return h ? ((disc_t *)h)->total : 0;
+}
+int iso_track_count(void *h)
+{
+    return h ? ((disc_t *)h)->ntrk : 1;
+}
 
 uint32_t iso_track_start_lba(void *h, int t)
 {
