@@ -300,7 +300,7 @@ int http_get(const char *url, const char *user_agent, size_t max_body, char **bo
     char host[128], req[512];
     const char *path, *v;
     char *buf = NULL, *sep = NULL;
-    size_t cap = 16384, got = 0, want = 0, start;
+    size_t cap = 16384, got = 0, want = 0, start = 0;
     bool tls, chunked = false;
     int port, n, status = -1;
     conn_t c;
@@ -362,9 +362,10 @@ int http_get(const char *url, const char *user_agent, size_t max_body, char **bo
             v = header(buf, "Transfer-Encoding");
             chunked = v && strstr(v, "chunked");
             *sep = '\r';
+            start = sep + 4 - buf; /* not the pointer: buf moves when it grows */
         }
         /* don't wait for the server to close once the body is complete */
-        if (sep && !chunked && want && got - (sep + 4 - buf) >= want) break;
+        if (sep && !chunked && want && got - start >= want) break;
     }
     buf[got] = 0;
 
