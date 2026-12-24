@@ -89,7 +89,9 @@ for path in sys.argv[1:]:
         if SHELL_OLD in text:
             text = text.replace(SHELL_OLD, SHELL_NEW)
         elif SHELL_NEW not in text:
-            sys.exit(f"patch_gen: {p.name}: shell-window test not found")
+            if not p.name.startswith("OpenBIOS"):  # it has no such test
+                sys.exit(f"patch_gen: {p.name}: shell-window test not found")
+            continue
         p.write_text(text)
         print(f"patch_gen: patched {p.name}")
         continue

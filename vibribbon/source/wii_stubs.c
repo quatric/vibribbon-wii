@@ -219,6 +219,7 @@ int psx_mod_set_disc_speed(uint32_t divisor, uint32_t a)
 
 /* 32-bit PPC has no 8-byte atomics; the runtime uses them for counters read
  * from the same thread, so plain accesses under an interrupt lock are enough. */
+#ifndef __LP64__
 #include <ogc/machine/processor.h>
 uint64_t __atomic_load_8(const volatile void *p, int mo)
 {
@@ -248,6 +249,7 @@ uint64_t __atomic_fetch_add_8(volatile void *p, uint64_t v, int mo)
     _CPU_ISR_Restore(l);
     return o;
 }
+#endif
 
 /* ---- more debug/trace/netplay/overlay hooks ---- */
 uint64_t g_dispatch_static_hits;

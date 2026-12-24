@@ -19,6 +19,13 @@
  * their events exactly) and the countdown drops by k. The next real iteration
  * then takes the interrupt at the same check, on the same cycle, as running
  * every iteration would. */
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define GUEST32(v) __builtin_bswap32(v)
+#define GUEST16(v) __builtin_bswap16(v)
+#else
+#define GUEST32(v) (v)
+#define GUEST16(v) (v)
+#endif
 #include <stdint.h>
 #include <string.h>
 #include "cpu_state.h"
@@ -55,12 +62,12 @@ static inline uint32_t ram_word(const uint8_t *ram, uint32_t addr)
 {
     uint32_t w;
     memcpy(&w, ram + (addr & 0x1FFFFCu), 4);
-    return __builtin_bswap32(w); /* lwbrx */
+    return GUEST32(w); /* lwbrx */
 }
 
 static inline void ram_store(uint8_t *ram, uint32_t addr, uint32_t v)
 {
-    v = __builtin_bswap32(v);
+    v = GUEST32(v);
     memcpy(ram + (addr & 0x1FFFFCu), &v, 4);
 }
 

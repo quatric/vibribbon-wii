@@ -872,7 +872,7 @@ EXACT.append(("src/memory.c",
      "    g_guest_store_count++;\n"
      "    text_guard_note_write(phys, val, size);\n"
      "    overlay_watch_note_write(phys, (uint32_t)size);\n"
-     "    if (size == 4) { uint32_t le = __builtin_bswap32(val); memcpy(&ram[phys], &le, 4); }\n"
+     "    if (size == 4) { uint32_t le = PSX_GUEST32(val); memcpy(&ram[phys], &le, 4); }\n"
      "    else if (size == 2) { ram[phys] = (uint8_t)val; ram[phys + 1] = (uint8_t)(val >> 8); }\n"
      "    else ram[phys] = (uint8_t)val;\n"
      "    return 1;\n"
@@ -1272,7 +1272,7 @@ EXACT.append(("src/memory.c",
      "    for (uint32_t a = phys; a < phys + len; a += 4u) {\n"
      "        uint32_t w;\n"
      "        memcpy(&w, &ram[a], 4);\n"
-     "        text_guard_note_write(a, __builtin_bswap32(w), 4);\n"
+     "        text_guard_note_write(a, PSX_GUEST32(w), 4);\n"
      "    }\n"
      "}\n"
      "#endif\n"
@@ -1291,7 +1291,7 @@ EXACT.append(("src/dma.c",
      "        if (addr >= span && psx_ram_bulk_write_ok(addr - span, span + 4u)) {\n"
      "            uint8_t *ram = memory_get_ram_ptr();\n"
      "            for (uint32_t i = 0; i < num_entries; i++, addr -= 4u) {\n"
-     "                uint32_t le = __builtin_bswap32(i == num_entries - 1u ? 0x00FFFFFFu\n"
+     "                uint32_t le = PSX_GUEST32(i == num_entries - 1u ? 0x00FFFFFFu\n"
      "                                                : ((addr - 4u) & 0x00FFFFFFu));\n"
      "                memcpy(ram + addr, &le, 4);\n"
      "            }\n"
@@ -1502,7 +1502,7 @@ EXACT.append(("src/memory.c",
     "    if (size == 4) {\n"
     "        uint32_t r;\n"
     "        memcpy(&r, ref, 4);\n"
-    "        differs = r != __builtin_bswap32(val);\n"
+    "        differs = r != PSX_GUEST32(val);\n"
     "    } else if (size == 2) {\n"
     "        differs = ref[0] != (uint8_t)val || ref[1] != (uint8_t)(val >> 8);\n"
     "    } else {\n"
@@ -1618,7 +1618,7 @@ EXACT.append(("src/interrupts.c",
 # never touches (debug traces, the BIOS ROM copy, savestate and upload staging
 # buffers, memory cards, the CD audio ring) go in a MEM2 section placed by
 # mem2.ld; wii_main.c zeroes it before anything runs.
-MEM2 = '__attribute__((section(".bss.mem2"))) '
+MEM2 = 'VIB_MEM2 '  # platform/guest32.h
 for rel, decl in [
         ("src/spu.c", "static SpuShadowFrameTap s_shadow_tap[SPU_SHADOW_TAP_FRAMES];"),
         ("src/spu.c", "static int16_t  cd_ring[SPU_CD_RING_FRAMES * 2u];"),

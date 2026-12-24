@@ -23,7 +23,9 @@
 #include <tuxedo/thread.h>
 #endif
 
-#define APP_DIR   "sd:/apps/vibribbon/"
+#ifndef APP_DIR
+#define APP_DIR "sd:/apps/vibribbon/"
+#endif
 #define BIOS_PATH APP_DIR "bios.bin"
 #define DISC_CUE  APP_DIR "disc/Vib-Ribbon (Europe) (En,Fr,De,Es,It).cue"
 

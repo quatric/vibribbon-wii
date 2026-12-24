@@ -88,7 +88,11 @@ static inline void push(int16_t l, int16_t r)
     /* The frame must be in the ring before the DMA interrupt can see it
      * counted: without this the compiler stores s_wr first, and an interrupt
      * between the two stores plays a frame 8192 samples stale. */
+#ifdef VIB_SDL_HOST
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+#else
     __asm__ volatile("" ::: "memory");
+#endif
     s_wr = wr + 1;
 }
 

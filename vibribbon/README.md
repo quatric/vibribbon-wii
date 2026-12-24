@@ -1,21 +1,29 @@
-# Vib-Ribbon for Wii
+# Vib-Ribbon for Wii, Wii U and Switch
 
 The PAL PlayStation game, statically recompiled to C and run on the Wii through
-the [PSXRecomp](https://github.com/Alexbeav/psxrecomp) runtime. Controllers go
-through [libwiiinput](https://github.com/quatric/libwiiinput) and the app can
-update itself with [libwiiupdate](https://github.com/quatric/libwiiupdate).
+the [PSXRecomp](https://github.com/Alexbeav/psxrecomp) runtime. On the Wii, controllers go
+through [libwiiinput](https://github.com/quatric/libwiiinput).
 
 **Nothing from the game is in this repository.** You supply your own disc image;
 the C is generated from it on your machine.
 
 ## Build
 
-Needs devkitPPC, libogc2, CMake, Ninja, Python 3 and `gh`.
+Needs devkitPPC, libogc, CMake, Ninja and Python 3.
 
 ```sh
 scripts/gen.sh "/path/to/Vib-Ribbon (Europe) (En,Fr,De,Es,It) (Track 1).bin" [/path/to/SCPH5552.BIN]
-make
+make                 # Wii: vibribbon.dol
+make wiiu            # build/wiiu/vibribbon.wuhb   (wiiu-dev wiiu-sdl2 ppc-zlib)
+make switch          # build/switch/vibribbon.nro  (switch-dev switch-sdl2)
 ```
+
+For full speed build with `VIB_BLOCK_CYCLES=1 scripts/gen.sh ...` and, on the
+Wii, `make FAST=1` (see Timing mode). The Wii U and Switch builds always use
+the fast DMA walk.
+
+`scripts/gen.sh --no-game` needs no disc: it stubs the game out so CI can check
+that every target still compiles. Those binaries cannot play the game.
 
 `gen.sh` reads the boot executable, `MAIN_T.EXE` (title), `MAIN_G.EXE` (game) and
 `MAIN_K.EXE` (the kiosk build, which the title's How to Play runs) from the disc
@@ -97,6 +105,30 @@ Classic Controller, R or Z = Start, L = Select.
 
 HOME (Start on a GameCube pad) or the console's Reset button returns to the
 Homebrew Channel; the Power buttons turn the Wii off.
+
+## Wii U and Switch
+
+`platform/sdl/main.c` runs the Wii sources on SDL2, with
+[libwiiuinput](https://github.com/quatric/libwiiuinput) or
+[libswitchinput](https://github.com/quatric/libswitchinput) for controllers;
+`platform/compat/` stands in for the few libogc calls they make. Put the files
+from the SD card layout above (all but `boot.dol`) in:
+
+| console | app file | data folder |
+|---|---|---|
+| Wii U | `sd:/wiiu/apps/vibribbon/vibribbon.wuhb` | the same folder |
+| Switch | `sd:/switch/vibribbon/vibribbon.nro` | the same folder |
+
+Face buttons follow their positions (bottom is Cross, right is Circle), with
+the D-pad and +/- for Start/Select; a sideways Wii Remote or single Joy-Con
+works as on the Wii. USB music CDs are Wii only.
+
+Neither build has been run on a console or an emulator yet. `make host` builds
+the same layer for a desktop (needs SDL2); with the fast build it plays the
+intro and title at 50 frames a second.
+
+`tests/run-wii.sh` boots the Wii build in a headless dolphin-felk and fails if
+it falls behind the PS1's frame rate.
 
 ## Debugging
 

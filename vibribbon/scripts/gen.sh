@@ -3,6 +3,8 @@
 #
 #   scripts/gen.sh "/path/to/Vib-Ribbon (Europe) (En,Fr,De,Es,It) (Track 1).bin"
 #
+#   scripts/gen.sh --no-game    # CI: stub the game programs, no disc needed
+#
 # Everything lands in build/ (git-ignored). Nothing from the disc is stored in
 # this repository.
 set -euo pipefail
@@ -31,14 +33,18 @@ git -C "$FW" checkout -q "$FW_COMMIT"
 # Fit the runtime in the Wii's 24 MB and fix its little-endian host assumptions.
 python3 -I "$HERE/scripts/patch_runtime.py" "$FW"
 
-if [ ! -d "$GAME/.git" ]; then
+if [ "$BIN" != --no-game ] && [ ! -d "$GAME/.git" ]; then
     git clone -q --depth 1 "$GAME_REPO" "$GAME"
 fi
 
-# OpenBIOS (MIT) is missing from the fork; take it from upstream.
-if [ ! -f "$FW/bios/openbios.bin" ]; then
-    gh api repos/mstan/psxrecomp/contents/bios/openbios.bin \
-        -H "Accept: application/vnd.github.raw" > "$FW/bios/openbios.bin"
+# OpenBIOS (MIT) is missing from the fork; take it from upstream. Pinned: the
+# runtime checks the image against the hash in bios/OpenBIOS.toml.
+OPENBIOS_SHA=fabe498fbf224e4721f12f31b6f5fe0659205e341dc4e5c5f91b9bd1a1011c57
+OPENBIOS_REF=3da61df35584fdead94c2bf27db8e35e2fd5ae78
+if ! echo "$OPENBIOS_SHA  $FW/bios/openbios.bin" | shasum -a 256 -c - >/dev/null 2>&1; then
+    curl -fsSL -o "$FW/bios/openbios.bin" \
+        "https://raw.githubusercontent.com/mstan/psxrecomp/$OPENBIOS_REF/bios/openbios.bin"
+    echo "$OPENBIOS_SHA  $FW/bios/openbios.bin" | shasum -a 256 -c - >/dev/null
 fi
 
 if [ ! -x "$FW/recompiler/build/psxrecomp-game" ]; then
@@ -46,9 +52,30 @@ if [ ! -x "$FW/recompiler/build/psxrecomp-game" ]; then
     cmake --build "$FW/recompiler/build"
 fi
 
+R="$FW/recompiler/build/psxrecomp-game"
+if [ "$BIN" = --no-game ]; then
+    # Empty dispatch tables so every target links; the game code itself only
+    # ever comes from a disc.
+    for p in boot main title kiosk; do
+        if ls "$GEN/$p"/*_dispatch.c 2>/dev/null | grep -qv stub_dispatch; then
+            echo "gen.sh: $GEN/$p holds real game code; --no-game needs a fresh build folder" >&2
+            exit 1
+        fi
+        cat >"$GEN/$p/stub_dispatch.c" <<'STUB'
+#include <stdint.h>
+#include "cpu_state.h"
+int psx_dispatch_game_compiled(CPUState *cpu, uint32_t a) { (void)cpu; (void)a; return 0; }
+int psx_dispatch_game_compiled_checked(CPUState *cpu, uint32_t a) { (void)cpu; (void)a; return 0; }
+int psx_game_address_in_text(uint32_t a) { (void)a; return 0; }
+int psx_game_is_function_entry(uint32_t a) { (void)a; return 0; }
+int psx_game_text_native_ok(uint32_t a) { (void)a; return 0; }
+int psx_game_text_native_ok_full(uint32_t a) { (void)a; return 0; }
+void psx_game_code_ranges_each(void (*fn)(uint32_t lo, uint32_t len)) { (void)fn; }
+STUB
+    done
+else
 python3 -I "$ROOT/tools/vibpak.py" "$BIN" extract "$EXTRACT" >/dev/null
 
-R="$FW/recompiler/build/psxrecomp-game"
 # Timing: by default every instruction charges its own cycles (the framework's
 # cycle-exact model). VIB_BLOCK_CYCLES=1 charges each basic block up front
 # instead: much faster on the Wii, but instruction-cache and mid-block
@@ -67,6 +94,8 @@ if [ "${VIB_BLOCK_CYCLES:-0}" = 1 ]; then
     python3 -I "$HERE/scripts/irq_backedges.py" "$GEN"/boot/*_full_*.c "$GEN"/main/*_full_*.c "$GEN"/title/*_full_*.c "$GEN"/kiosk/*_full_*.c
     # and writes guest stores to plain RAM inline
     python3 -I "$HERE/scripts/inline_stores.py" "$GEN"/boot/*_full_*.c "$GEN"/main/*_full_*.c "$GEN"/title/*_full_*.c "$GEN"/kiosk/*_full_*.c
+fi
+
 fi
 
 # BIOS: the game is validated on Sony's SCPH-5552 (PAL). Pass your own dump as
@@ -104,7 +133,7 @@ cp "$BIOS_ROM" "$B/bios.bin"
 # Reference text images for the runtime's native-code guard, one per main
 # program (MAIN_G, MAIN_T and MAIN_K load at the same address): the boot loader's and
 # that program's text in one range, big-endian header {phys_lo, len}, then bytes.
-for pair in "MAIN_G.EXE text.bin" "MAIN_T.EXE text_t.bin" "MAIN_K.EXE text_k.bin"; do
+[ "$BIN" = --no-game ] || for pair in "MAIN_G.EXE text.bin" "MAIN_T.EXE text_t.bin" "MAIN_K.EXE text_k.bin"; do
 python3 -I - "$EXTRACT/SCES_028.73" "$EXTRACT/${pair% *}" "$B/${pair#* }" <<'PY'
 import struct, sys
 parts = []
@@ -128,6 +157,8 @@ for lib in libwiiinput libwiiupdate; do
         git clone -q "https://github.com/quatric/$lib.git" "$B/$lib"
     fi
 done
-make -C "$B/libwiiinput" >/dev/null
+if [ -x "${DEVKITPPC}/bin/powerpc-eabi-gcc" ] && [ -d "$DEVKITPRO/libogc" ]; then
+    make -C "$B/libwiiinput" >/dev/null   # the Wii build's input library
+fi
 
 echo "generated:$(ls "$GEN"/boot/*.c "$GEN"/main/*.c "$GEN"/title/*.c "$GEN"/kiosk/*.c "$GEN"/bios/*.c | wc -l) C files in $GEN"

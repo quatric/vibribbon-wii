@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+    branches: [main, "port/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Builds without a disc: the recompiled game is replaced by stubs, so these
+  # binaries prove the code compiles and links but cannot play the game. Nothing
+  # is uploaded.
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: wii
+            image: devkitpro/devkitppc
+            packages: ppc-zlib
+            output: vibribbon/vibribbon.dol
+          - target: wiiu
+            image: devkitpro/devkitppc
+            packages: wiiu-dev wiiu-sdl2 ppc-zlib
+            output: vibribbon/build/wiiu/vibribbon.wuhb
+          - target: switch
+            image: devkitpro/devkita64
+            packages: switch-dev switch-sdl2
+            output: vibribbon/build/switch/vibribbon.nro
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    name: ${{ matrix.target }}
+    steps:
+      - name: Host tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 git curl ca-certificates libdigest-sha-perl
+      - name: Console packages
+        if: matrix.packages != ''
+        run: dkp-pacman -S --noconfirm --needed ${{ matrix.packages }}
+      - uses: actions/checkout@v4
+      - name: Generate without the game
+        run: vibribbon/scripts/gen.sh --no-game
+      - name: Build ${{ matrix.target }}
+        run: make -C vibribbon ${{ matrix.target }} -j"$(nproc)"
+      - name: Check the output
+        run: test -s ${{ matrix.output }}
