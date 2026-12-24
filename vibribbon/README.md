@@ -1,70 +1,74 @@
-# Vib-Ribbon for Wii
+# Vib-Ribbon for Wii, Wii U and Switch
 
-The PAL PlayStation game, statically recompiled to C and run on the Wii through
-the [PSXRecomp](https://github.com/Alexbeav/psxrecomp) runtime. Controllers go
-through [libwiiinput](https://github.com/quatric/libwiiinput) and the app can
-update itself with [libwiiupdate](https://github.com/quatric/libwiiupdate).
+The PAL PlayStation game, statically recompiled to C and run through the
+[PSXRecomp](https://github.com/Alexbeav/psxrecomp) runtime. Controllers go
+through [libwiiinput](https://github.com/quatric/libwiiinput),
+[libwiiuinput](https://github.com/quatric/libwiiuinput) and
+[libswitchinput](https://github.com/quatric/libswitchinput).
 
-**Nothing from the game is in this repository.** You supply your own disc image;
-the C is generated from it on your machine.
+**Nothing from the game is in this repository or its releases.** You supply your
+own disc image; the C is generated from it on your machine, so the finished
+program is yours to build, not to download.
 
 ## Build
 
-Needs devkitPPC, libogc2, CMake, Ninja, Python 3 and `gh`.
+Needs devkitPro (devkitPPC + libogc for Wii; wut + `wiiu-sdl2` for Wii U;
+devkitA64 + libnx + `switch-sdl2` for Switch), CMake, Ninja, Python 3, git and
+curl.
 
 ```sh
 scripts/gen.sh "/path/to/Vib-Ribbon (Europe) (En,Fr,De,Es,It) (Track 1).bin"
-make
+make wii        # build/wii/boot.dol
+make wiiu       # build/wiiu/vibribbon.wuhb
+make switch     # build/switch/vibribbon.nro
 ```
 
-`gen.sh` reads the boot executable and `MAIN_G.EXE` from the disc image, runs the
-recompiler on both, regenerates OpenBIOS (MIT licensed) and builds libwiiinput.
-Everything lands in `build/`.
+## Install
 
-## SD card layout
+Copy the program plus two things from your build and disc into one folder on the
+SD card:
+
+| Console | Folder | Program |
+|---|---|---|
+| Wii | `sd:/apps/vibribbon/` | `boot.dol` |
+| Wii U | `sd:/wiiu/apps/vibribbon/` | `vibribbon.wuhb` |
+| Switch | `sd:/switch/vibribbon/` | `vibribbon.nro` |
 
 ```
-sd:/apps/vibribbon/boot.dol
-sd:/apps/vibribbon/openbios.bin           (build/psxrecomp/bios/openbios.bin)
-sd:/apps/vibribbon/disc/Vib-Ribbon (Europe) (En,Fr,De,Es,It).cue
-sd:/apps/vibribbon/disc/... (Track N).bin  all eight, as referenced by the cue
+openbios.bin        build/psxrecomp/bios/openbios.bin
+disc/*.cue, *.bin   the whole disc image, all eight tracks
 ```
 
 ## Controls
 
-| Wii Remote | Action |
-|---|---|
-| D-pad | D-pad |
-| A / B / 1 / 2 | Cross / Circle / Square / Triangle |
-| + / - | Start / Select |
+| PlayStation | Wii Remote (sideways) | Classic / Pro / GamePad / Switch | GameCube |
+|---|---|---|---|
+| L1 (block) | D-pad left | L | L |
+| D-pad down (loop) | D-pad down | D-pad down | D-pad down |
+| Cross (wave) | 2 | bottom face button (B) | A |
+| R1 (pit) | 1 | R | R |
+| Circle / Triangle | A / B | A / X | X / Y |
+| Start / Select | + / - | + / - | Start / - |
 
-Classic Controller, GameCube pads and USB keyboards map the same way through
-libwiiinput.
+HOME leaves the game.
 
-## Debugging
+## Testing
 
-The host writes `log.txt` and screenshots (`dump_*.ppm`) into the app folder,
-which makes headless Dolphin runs inspectable.
+```sh
+make wii EXIT_SECONDS=90
+DOLPHIN_NOGUI=/path/to/dolphin-emu-nogui tests/run-wii.sh "/path/to/disc folder"
+
+make host EXIT_SECONDS=30     # headless desktop build of the shared code
+build/obj-host/vibribbon-host <folder with openbios.bin and disc/>
+```
+
+The Wii test needs a [dolphin-felk](https://github.com/Felk/dolphin) build for
+its scripting.
 
 ## Status
 
-Builds and boots to the point of entering the runtime. Not yet playable.
-
-Done:
-- Both game programs (boot loader and `MAIN_G.EXE`) recompile statically and
-  compile for PowerPC (about 2.4 MB of code).
-- OpenBIOS is recompiled and linked, so no console BIOS dump is needed.
-- Wii host layer: video out (VRAM to the TV), disc reader over SD with a CUE
-  parser, libwiiinput controller mapping, SDL shim over libogc, runtime stubs.
-
-Not done:
-- **Byte order.** The PS1 is little-endian, the Wii is big-endian. The runtime
-  reads guest RAM with native loads in places (`memory.c`, the SPU and VRAM
-  copy paths). Those must go through byte-swapping accessors before the game
-  can run correctly.
-- Audio output (SPU to the Wii audio interface).
-- Reading CD audio tracks from a USB drive (the original's level generation),
-  reusing `source/usbcd.c` from the parent project.
-- libwiiupdate self-update hook.
-- Verification on hardware or in an emulator; headless emulator runs have not
-  yet produced a game log.
+- **Shared core (desktop build):** boots from the disc image to the title and
+  language screen, with sound and input.
+- **Wii:** builds, boots and draws in dolphin-felk. Far slower than full speed.
+- **Wii U and Switch:** build only. Not run on a console or an emulator.
+- **Not done:** building levels from your own audio CDs, memory card saves.

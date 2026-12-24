@@ -1,0 +1,667 @@
+diff --git a/runtime/include/bios_hle.h b/runtime/include/bios_hle.h
+index f9547eb8d..8b4d0130d 100644
+--- a/runtime/include/bios_hle.h
++++ b/runtime/include/bios_hle.h
+@@ -109,6 +109,10 @@ typedef struct PsxHleCallEntry {
+ } PsxHleCallEntry;
+ 
+ #define PSX_HLE_RING_CAP 16384  /* power of two */
++#ifdef PSX_CONSOLE
++#undef PSX_HLE_RING_CAP
++#define PSX_HLE_RING_CAP 256
++#endif
+ 
+ /* Snapshot accessors: seq is the total number of records ever written; entry
+  * i (seq-CAP .. seq-1 valid window) returns the ring slot for that sequence. */
+diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
+index 9a864925f..6b5d85a4b 100644
+--- a/runtime/include/cdrom.h
++++ b/runtime/include/cdrom.h
+@@ -267,8 +267,20 @@ typedef struct CDROMTraceEntry {
+ } CDROMTraceEntry;
+ 
+ #define CDROM_TRACE_CAP (1 << 16)
++#ifdef PSX_CONSOLE
++#undef CDROM_TRACE_CAP
++#define CDROM_TRACE_CAP (1 << 8)
++#endif
+ #define CDROM_COMMAND_HISTORY_CAP (1 << 13)
++#ifdef PSX_CONSOLE
++#undef CDROM_COMMAND_HISTORY_CAP
++#define CDROM_COMMAND_HISTORY_CAP 64
++#endif
+ #define CDROM_SECTOR_HISTORY_CAP (1 << 13)
++#ifdef PSX_CONSOLE
++#undef CDROM_SECTOR_HISTORY_CAP
++#define CDROM_SECTOR_HISTORY_CAP 64
++#endif
+ #define CDROM_SECTOR_HISTORY_BYTES 128
+ 
+ typedef struct CDROMCommandHistoryEntry {
+diff --git a/runtime/include/dirty_ram_interp.h b/runtime/include/dirty_ram_interp.h
+index 515a9695f..842dd9858 100644
+--- a/runtime/include/dirty_ram_interp.h
++++ b/runtime/include/dirty_ram_interp.h
+@@ -214,6 +214,10 @@ extern const char *g_dirty_ram_last_unsupported_reason;
+  * silently truncated overlay-capture seed lists (MAX_CAPTURE_PCS aliases
+  * this). Probe length is bounded in pc_table_get_or_insert_in either way. */
+ #define DIRTY_RAM_PC_TABLE_SIZE 262144
++#ifdef PSX_CONSOLE
++#undef DIRTY_RAM_PC_TABLE_SIZE
++#define DIRTY_RAM_PC_TABLE_SIZE 4096
++#endif
+ typedef struct {
+     uint32_t pc;         /* entry PC, 0 = empty slot */
+     uint64_t hits;       /* number of times dispatched here */
+diff --git a/runtime/include/dma.h b/runtime/include/dma.h
+index dccddd3da..06ee3bd24 100644
+--- a/runtime/include/dma.h
++++ b/runtime/include/dma.h
+@@ -79,7 +79,15 @@ typedef struct DMATraceEntry {
+ } DMATraceEntry;
+ 
+ #define DMA_TRACE_CAP (1 << 14)
++#ifdef PSX_CONSOLE
++#undef DMA_TRACE_CAP
++#define DMA_TRACE_CAP (1 << 8)
++#endif
+ #define DMA_CDROM_HISTORY_CAP (1 << 13)
++#ifdef PSX_CONSOLE
++#undef DMA_CDROM_HISTORY_CAP
++#define DMA_CDROM_HISTORY_CAP 256
++#endif
+ #define DMA_CDROM_HISTORY_WORDS 16
+ 
+ typedef struct DMACDROMHistoryEntry {
+diff --git a/runtime/include/event_ring.h b/runtime/include/event_ring.h
+index 1f82f31a3..c4adcbff4 100644
+--- a/runtime/include/event_ring.h
++++ b/runtime/include/event_ring.h
+@@ -41,6 +41,10 @@ extern "C" {
+ 
+ /* 64K entries * 48 bytes ~= 3 MB. Covers many frames of transition activity. */
+ #define EVENT_RING_CAP (1u << 16)
++#ifdef PSX_CONSOLE
++#undef EVENT_RING_CAP
++#define EVENT_RING_CAP (1u << 8)
++#endif
+ 
+ typedef enum {
+     EV_NONE        = 0,
+diff --git a/runtime/include/fntrace.h b/runtime/include/fntrace.h
+index 35867c05b..68171933d 100644
+--- a/runtime/include/fntrace.h
++++ b/runtime/include/fntrace.h
+@@ -33,6 +33,10 @@ extern "C" {
+  * Definition uses PSX_BSS so the zeros stay out of the PE image (MinGW+LTO
+  * otherwise stuffed this into .rdata and bloated Windows .exe by ~144MiB). */
+ #define FNTRACE_RING_CAP (1u << 22)
++#ifdef PSX_CONSOLE
++#undef FNTRACE_RING_CAP
++#define FNTRACE_RING_CAP (1u << 8)
++#endif
+ 
+ typedef struct {
+     uint32_t frame;     /* s_frame_count at dispatch */
+diff --git a/runtime/include/mod_memory.h b/runtime/include/mod_memory.h
+index 7406c39a6..d9ba3dc49 100644
+--- a/runtime/include/mod_memory.h
++++ b/runtime/include/mod_memory.h
+@@ -15,6 +15,10 @@ extern "C" {
+  */
+ #define PSX_MOD_GPU_DMA_APERTURE_BASE 0x00F00000u
+ #define PSX_MOD_GPU_DMA_APERTURE_SIZE (1u * 1024u * 1024u)
++#ifdef PSX_CONSOLE
++#undef PSX_MOD_GPU_DMA_APERTURE_SIZE
++#define PSX_MOD_GPU_DMA_APERTURE_SIZE (64u * 1024u)
++#endif
+ #define PSX_MOD_GPU_DMA_GUEST_BASE    0x80F00000u
+ 
+ static inline int psx_mod_gpu_dma_aperture_offset_for(
+diff --git a/runtime/include/psx_cyc.h b/runtime/include/psx_cyc.h
+index 4239c1236..6a77dcda7 100644
+--- a/runtime/include/psx_cyc.h
++++ b/runtime/include/psx_cyc.h
+@@ -33,6 +33,7 @@
+ #include <intrin.h>       /* MSVC intrinsics: _BitScanForward (no __builtin_ctz) */
+ #endif
+ #include "cpu_state.h"   /* CPUState (guard-safe: cpu_state.h includes us last) */
++#include "psx_le.h"
+ #include "psx_cycles.h"  /* inline psx_advance_cycles */
+ 
+ #ifdef __cplusplus
+@@ -249,9 +250,7 @@ static inline uint32_t psx_cyc_load_word(CPUState* cpu, uint32_t addr,
+             psx_cyc_charge(fudge + 5u);
+             cpu->ld_which_t = (uint8_t)rt;
+         }
+-        uint32_t value;
+-        memcpy(&value, g_psx_ram + (phys & 0x1FFFFFu), sizeof(value));
+-        return value;
++        return psx_le32(g_psx_ram + (phys & 0x1FFFFFu));
+     }
+     return psx_cyc_load_word_slow(cpu, addr, rt, reg_mask);
+ #else
+@@ -279,9 +278,7 @@ static inline uint16_t psx_cyc_load_half(CPUState* cpu, uint32_t addr,
+             psx_cyc_charge(fudge + 5u);
+             cpu->ld_which_t = (uint8_t)rt;
+         }
+-        uint16_t value;
+-        memcpy(&value, g_psx_ram + (phys & 0x1FFFFFu), sizeof(value));
+-        return value;
++        return psx_le16(g_psx_ram + (phys & 0x1FFFFFu));
+     }
+     return psx_cyc_load_half_slow(cpu, addr, rt, reg_mask);
+ #else
+diff --git a/runtime/include/psx_le.h b/runtime/include/psx_le.h
+new file mode 100644
+index 000000000..c2e5b4296
+--- /dev/null
++++ b/runtime/include/psx_le.h
+@@ -0,0 +1,29 @@
++/* Little-endian guest memory access, correct on big-endian hosts too. */
++#ifndef PSX_LE_H
++#define PSX_LE_H
++#include <stdint.h>
++static inline uint32_t psx_le32(const void *p)
++{
++    const uint8_t *b = (const uint8_t *)p;
++#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++    uint32_t v;
++    __builtin_memcpy(&v, b, 4);
++    return v;
++#else
++    return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
++#endif
++}
++static inline uint16_t psx_le16(const void *p)
++{
++    const uint8_t *b = (const uint8_t *)p;
++    return (uint16_t)(b[0] | (b[1] << 8));
++}
++static inline void psx_put_le32(void *p, uint32_t v)
++{
++    uint8_t *b = (uint8_t *)p;
++    b[0] = (uint8_t)v;
++    b[1] = (uint8_t)(v >> 8);
++    b[2] = (uint8_t)(v >> 16);
++    b[3] = (uint8_t)(v >> 24);
++}
++#endif
+diff --git a/runtime/include/sio.h b/runtime/include/sio.h
+index b943aab6a..d1669f21a 100644
+--- a/runtime/include/sio.h
++++ b/runtime/include/sio.h
+@@ -200,6 +200,10 @@ void sio_get_pad_sticks(int slot, uint8_t out[4]);
+ /* ---- SIO byte-level trace ring buffer ----
+  * 1M entries × ~28 B ≈ 32 MB.  At ~600 byte/sec that's ~30 min of history. */
+ #define SIO_TRACE_CAP (1 << 20)
++#ifdef PSX_CONSOLE
++#undef SIO_TRACE_CAP
++#define SIO_TRACE_CAP (1 << 8)
++#endif
+ 
+ typedef struct {
+     uint32_t seq;           /* monotonic sequence number */
+@@ -299,6 +303,10 @@ void sio_get_freeze_diag(int *out_irq_pending, int *out_irq_countdown,
+  * Always-on.  64K entries × ~544 B ≈ 35 MB — holds tens of minutes of card
+  * activity at typical detection-cycle rates. */
+ #define SIO_TXN_CAP        (1 << 16)
++#ifdef PSX_CONSOLE
++#undef SIO_TXN_CAP
++#define SIO_TXN_CAP 256
++#endif
+ #define SIO_TXN_MAX_BYTES  256
+ 
+ typedef enum {
+@@ -343,6 +351,10 @@ const SioTxnEntry *sio_get_card_txn_live(void);
+  * Captures every time IRQ #7 (SIO0) is raised into I_STAT.  Always-on.
+  * 1M entries × ~64 B ≈ 64 MB — holds tens of minutes of IRQ history. */
+ #define SIO_IRQ_RING_CAP (1 << 20)
++#ifdef PSX_CONSOLE
++#undef SIO_IRQ_RING_CAP
++#define SIO_IRQ_RING_CAP 256
++#endif
+ 
+ typedef enum {
+     SIO_IRQ_SRC_UNKNOWN  = 0,
+diff --git a/runtime/src/audio_trace.c b/runtime/src/audio_trace.c
+index 9008c0945..af290ee80 100644
+--- a/runtime/src/audio_trace.c
++++ b/runtime/src/audio_trace.c
+@@ -15,9 +15,17 @@
+ 
+ /* 2^22 frames @ 44100 ~= 95 s per tap. Power of two so wrap is a mask. */
+ #define PCM_RING_FRAMES (1u << 22)
++#ifdef PSX_CONSOLE
++#undef PCM_RING_FRAMES
++#define PCM_RING_FRAMES (1u << 10)
++#endif
+ #define PCM_RING_MASK   (PCM_RING_FRAMES - 1u)
+ 
+ #define EV_RING_CAP  (1u << 19)
++#ifdef PSX_CONSOLE
++#undef EV_RING_CAP
++#define EV_RING_CAP (1u << 8)
++#endif
+ #define EV_RING_MASK (EV_RING_CAP - 1u)
+ 
+ /* Audibility threshold shared with snesrecomp's dropped_audible metric:
+diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
+index 47c9272ff..6d4b9d931 100644
+--- a/runtime/src/cdrom.c
++++ b/runtime/src/cdrom.c
+@@ -222,6 +222,10 @@ static int read_delay;
+  * lateness (buffer_cycle - due_cycle) from guest/controller backpressure
+  * (IRQ arm/presentation after the buffer already exists). */
+ #define CD_TIMING_CAP 4096u
++#ifdef PSX_CONSOLE
++#undef CD_TIMING_CAP
++#define CD_TIMING_CAP 256u
++#endif
+ #define CDT_DATA      0x01u
+ #define CDT_DMA       0x02u
+ #define CDT_PENDED    0x04u
+diff --git a/runtime/src/crash_trace.c b/runtime/src/crash_trace.c
+index ffc837ebd..4b294d85d 100644
+--- a/runtime/src/crash_trace.c
++++ b/runtime/src/crash_trace.c
+@@ -100,6 +100,10 @@ extern int g_psx_dispatch_depth;
+ 
+ /* Dispatch ring — accessor wrappers exported by debug_server.c. */
+ #define DISPATCH_TRACE_CAP (1 << 16)
++#ifdef PSX_CONSOLE
++#undef DISPATCH_TRACE_CAP
++#define DISPATCH_TRACE_CAP (1 << 8)
++#endif
+ extern uint32_t crash_trace_dispatch_ring_get(int idx);
+ extern uint64_t crash_trace_dispatch_seq_get(void);
+ 
+@@ -110,6 +114,10 @@ typedef struct {
+     uint32_t addr, phys, ra, a0, a1, frame, pad;
+ } UnknownDispatchEntry;
+ #define UNKNOWN_DISPATCH_CAP (1 << 16)
++#ifdef PSX_CONSOLE
++#undef UNKNOWN_DISPATCH_CAP
++#define UNKNOWN_DISPATCH_CAP (1 << 8)
++#endif
+ extern UnknownDispatchEntry crash_trace_unknown_get(uint64_t seq);
+ extern uint64_t crash_trace_unknown_seq_get(void);
+ 
+@@ -348,7 +356,11 @@ static void append_native_stack(char *buf, size_t cap, size_t *pos, uintptr_t st
+ 
+ void psx_crash_trace_dump(const char *reason, void *seh_info) {
+     /* Pre-allocate large stack buffer; avoid heap on SEH path. */
++    #ifdef PSX_CONSOLE
++    static char buf[64 * 1024];
++#else
+     static char buf[8 * 1024 * 1024]; /* 8 MB */
++#endif
+     size_t pos = 0;
+ 
+     /* Header */
+@@ -683,7 +695,11 @@ void psx_crash_trace_dump(const char *reason, void *seh_info) {
+      * before the early-flush so it survives a native_stack-walk fault. */
+     {
+         extern int dirty_ram_xprobe_json(char *out, int cap);
++#ifdef PSX_CONSOLE
++        static char xp[64 * 1024];
++#else
+         static char xp[1048576];
++#endif
+         int k = dirty_ram_xprobe_json(xp, (int)sizeof(xp));
+         if (k > 0) {
+             append_str(buf, sizeof(buf), &pos, "  \"xprobe\": ");
+diff --git a/runtime/src/device_trace.c b/runtime/src/device_trace.c
+index 43468d756..b16cfdfa6 100644
+--- a/runtime/src/device_trace.c
++++ b/runtime/src/device_trace.c
+@@ -7,6 +7,10 @@
+ #define DEVTRACE_RING_CAP (1u << 20)  /* 1M events (~24 MB); covers the whole
+                                        * boot->wedge window so the divergent
+                                        * event is in-window, never evicted. */
++#ifdef PSX_CONSOLE
++#undef DEVTRACE_RING_CAP
++#define DEVTRACE_RING_CAP (1u << 8)
++#endif
+ 
+ static DevEvent  s_ring[DEVTRACE_RING_CAP];
+ static uint64_t  s_seq   = 0;
+diff --git a/runtime/src/dirty_ram_interp.c b/runtime/src/dirty_ram_interp.c
+index 1fd738b2d..0d39029c9 100644
+--- a/runtime/src/dirty_ram_interp.c
++++ b/runtime/src/dirty_ram_interp.c
+@@ -1090,6 +1090,10 @@ typedef struct {
+ } XSum;
+ 
+ #define XDET_CAP 16384u
++#ifdef PSX_CONSOLE
++#undef XDET_CAP
++#define XDET_CAP 64u
++#endif
+ #define XSUM_CAP 512u
+ static XDetail g_xdet[XDET_CAP];
+ static XSum    g_xsum[XSUM_CAP];
+@@ -3406,7 +3410,11 @@ int g_ls_suppress_record = 0;
+ static uint32_t s_ls_frame_lo = 0, s_ls_frame_hi = 0;   /* hi==0 => disabled */
+ 
+ typedef struct { uint8_t is_write, size; uint32_t addr, val; } ls_op_t;
++#ifdef PSX_CONSOLE
++enum { LS_TRACE_CAP = 64 };
++#else
+ enum { LS_TRACE_CAP = 65536 };
++#endif
+ static ls_op_t  s_ls_trace[LS_TRACE_CAP];
+ static int      s_ls_trace_n = 0, s_ls_trace_idx = 0;
+ static int      s_ls_overflow = 0, s_ls_mismatch = 0;
+diff --git a/runtime/src/dma.c b/runtime/src/dma.c
+index 7d9ce9883..10a44f3a3 100644
+--- a/runtime/src/dma.c
++++ b/runtime/src/dma.c
+@@ -71,6 +71,10 @@ static DMAGPULinkedList gpu_linked_list;
+  * Surfaced via the cd_read_log TCP command; pairs with overlay_dump to map
+  * overlay regions back to disc positions for extract_overlays.py. */
+ #define CD_DMA_LOG_CAP 65536
++#ifdef PSX_CONSOLE
++#undef CD_DMA_LOG_CAP
++#define CD_DMA_LOG_CAP 256
++#endif
+ typedef struct { int lba; uint32_t dest; uint32_t size; } CdDmaEntry;
+ static CdDmaEntry cd_dma_log[CD_DMA_LOG_CAP];
+ static uint32_t   cd_dma_log_head  = 0;
+diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
+index 18ed491b5..c4c45aa00 100644
+--- a/runtime/src/gpu.c
++++ b/runtime/src/gpu.c
+@@ -10,6 +10,7 @@
+  * Reference: nocash PSX specs, DuckStation src/core/gpu.cpp
+  */
+ 
++#include "psx_le.h"
+ #include "gpu.h"
+ #include "display_scanout.h"
+ #include "pgxp.h"
+@@ -4872,10 +4873,10 @@ static void gp0_capture_builder_chain(uint32_t out[6]) {
+     int found = 0;
+     for (int pass = 0; pass < 2 && found == 0; pass++) {
+         for (uint32_t off = 0; off + 4 <= 0x400u && found < 6; off += 4) {
+-            uint32_t w; memcpy(&w, ram + ((sp + off) & RMASK), 4);
++            uint32_t w; w = psx_le32(ram + ((sp + off) & RMASK));
+             if ((w & 3u) || w < 0x80010000u || w >= 0x80120000u) continue;
+             if (pass == 0) {
+-                uint32_t ins; memcpy(&ins, ram + ((w - 8u) & RMASK), 4);
++                uint32_t ins; ins = psx_le32(ram + ((w - 8u) & RMASK));
+                 uint32_t op = ins >> 26;
+                 int is_call = (op == 3u) || (op == 0u && (ins & 0x3Fu) == 9u);
+                 if (!is_call) continue;
+diff --git a/runtime/src/interrupts.c b/runtime/src/interrupts.c
+index 6e8764e63..0b436c9af 100644
+--- a/runtime/src/interrupts.c
++++ b/runtime/src/interrupts.c
+@@ -51,6 +51,10 @@ extern uint32_t g_dirty_safe_resume_pc;
+ 
+ /* IRQ-delivery context ring (MMX6 VSync-vs-CD-DMA hunt; dumped via `irqctx_ring`). */
+ #define IRQCTX_RING_CAP 4096u
++#ifdef PSX_CONSOLE
++#undef IRQCTX_RING_CAP
++#define IRQCTX_RING_CAP 16u
++#endif
+ typedef struct {
+     uint64_t seq, cycle;
+     uint32_t frame, istat, imask, sr, d44, cdrom_active, is_vblank;
+diff --git a/runtime/src/mdec.c b/runtime/src/mdec.c
+index 93224103a..b767e6a36 100644
+--- a/runtime/src/mdec.c
++++ b/runtime/src/mdec.c
+@@ -1,3 +1,4 @@
++#include "psx_le.h"
+ #include "mdec.h"
+ #include "psx_align.h"
+ #include "pst_wire.h"
+@@ -923,7 +924,7 @@ uint32_t mdec_dma_write_words(const uint32_t *src, uint32_t max_words) {
+             uint32_t n = max_words - moved;
+             if (n > need_words) n = need_words;
+             for (uint32_t i = 0; i < n; i++) {
+-                uint32_t value = src[moved++];
++                uint32_t value = psx_le32(src + moved++);
+                 mdec.input[mdec.input_count++] = (uint16_t)value;
+                 if (mdec.input_count < mdec.expected_halfwords) {
+                     mdec.input[mdec.input_count++] = (uint16_t)(value >> 16);
+@@ -934,7 +935,7 @@ uint32_t mdec_dma_write_words(const uint32_t *src, uint32_t max_words) {
+             }
+             continue;
+         }
+-        write_data(src[moved++]);
++        write_data(psx_le32(src + moved++));
+     }
+     return moved;
+ }
+@@ -945,7 +946,7 @@ uint32_t mdec_dma_read_word(void) {
+     uint32_t avail = (start_pos < mdec.output_size)
+                    ? (mdec.output_size - start_pos) : 0u;
+     if (avail >= 4u) {
+-        memcpy(&value, mdec.output + start_pos, sizeof(value));
++        value = psx_le32(mdec.output + start_pos);
+         mdec.output_pos = start_pos + 4u;
+     } else {
+         for (uint32_t i = 0; i < 4u; i++) {
+diff --git a/runtime/src/memory.c b/runtime/src/memory.c
+index 9d55ad168..87e7c9b9e 100644
+--- a/runtime/src/memory.c
++++ b/runtime/src/memory.c
+@@ -8,6 +8,7 @@
+  *   Everything else         — fatal abort (unmapped)
+  */
+ 
++#include "psx_le.h"
+ #include "cpu_state.h"
+ #include "cdrom.h"
+ #include "crash_trace.h"
+@@ -35,6 +36,10 @@
+ #define BIOS_ROM_SIZE   (512 * 1024)
+ #define MOD_MEMORY_BASE 0x1F000000u
+ #define MOD_MEMORY_SIZE (1u * 1024u * 1024u)
++#ifdef PSX_CONSOLE
++#undef MOD_MEMORY_SIZE
++#define MOD_MEMORY_SIZE (64u * 1024u)
++#endif
+ 
+ static uint8_t ram[RAM_SIZE];
+ static uint8_t scratchpad[SCRATCHPAD_SIZE];
+@@ -1552,7 +1557,7 @@ static uint32_t psx_read_word_raw(uint32_t addr) {
+         /* Host LE load — same bytes as the shift-or form; VLC/decode hot paths
+          * issue millions of aligned main-RAM LWs per second. */
+         uint32_t v;
+-        memcpy(&v, &ram[phys], sizeof(v));
++        v = psx_le32(&ram[phys]);
+         /* Targeted main-RAM read watch (debug). Flag is 0 in normal runs, so the
+          * hot read path pays only a predictable branch. */
+         if (g_ram_read_watch_active) debug_server_trace_ram_read_watch(phys, v);
+@@ -1562,7 +1567,7 @@ static uint32_t psx_read_word_raw(uint32_t addr) {
+         uint32_t off;
+         if (mod_gpu_dma_memory_offset(phys, 4u, &off)) {
+             uint32_t v;
+-            memcpy(&v, mod_gpu_dma_memory + off, sizeof(v));
++            v = psx_le32(mod_gpu_dma_memory + off);
+             return v;
+         }
+     }
+@@ -1571,7 +1576,7 @@ static uint32_t psx_read_word_raw(uint32_t addr) {
+         uint32_t off;
+         if (mod_memory_offset(phys, 4u, &off)) {
+             uint32_t v;
+-            memcpy(&v, mod_memory + off, sizeof(v));
++            v = psx_le32(mod_memory + off);
+             return v;
+         }
+     }
+@@ -1749,7 +1754,7 @@ static void psx_write_word_raw(uint32_t addr, uint32_t val) {
+     {
+         uint32_t off;
+         if (mod_gpu_dma_memory_offset(phys, 4u, &off)) {
+-            memcpy(mod_gpu_dma_memory + off, &val, sizeof(val));
++            psx_put_le32(mod_gpu_dma_memory + off, val);
+             return;
+         }
+     }
+@@ -1757,7 +1762,7 @@ static void psx_write_word_raw(uint32_t addr, uint32_t val) {
+     {
+         uint32_t off;
+         if (mod_memory_offset(phys, 4u, &off)) {
+-            memcpy(mod_memory + off, &val, sizeof(val));
++            psx_put_le32(mod_memory + off, val);
+             return;
+         }
+     }
+diff --git a/runtime/src/overlay_loader.c b/runtime/src/overlay_loader.c
+index 8baaa8fcb..00371ef86 100644
+--- a/runtime/src/overlay_loader.c
++++ b/runtime/src/overlay_loader.c
+@@ -109,6 +109,10 @@ typedef struct {
+ #else
+ #define CAND_CAP   PSX_OVERLAY_CANDIDATE_CAP
+ #endif
++#ifdef PSX_CONSOLE
++#undef CAND_CAP
++#define CAND_CAP 64
++#endif
+ static Candidate s_cand[CAND_CAP];
+ static int       s_cand_n = 0;
+ 
+@@ -227,6 +231,10 @@ static int s_active_depth = 0;
+  * currently executing (nonzero at dump => a native fn was entered and never
+  * returned: a freeze INSIDE native code, the strongest single suspect). */
+ #define NRING_CAP 16384
++#ifdef PSX_CONSOLE
++#undef NRING_CAP
++#define NRING_CAP 64
++#endif
+ typedef struct { uint32_t addr; uint32_t crc; uint32_t frame; uint64_t seq; int returned; } NRingEnt;
+ static NRingEnt s_nring[NRING_CAP];
+ static uint32_t s_nring_pos = 0;
+@@ -951,6 +959,10 @@ static int ranges_delay_slots_hashed(const uint32_t *lo_list,
+  * a later identical physical cache pair is preflighted, closed, and recorded
+  * as a satisfied path without consuming Candidate slots. */
+ #define LOADED_PAIR_CAP 4096
++#ifdef PSX_CONSOLE
++#undef LOADED_PAIR_CAP
++#define LOADED_PAIR_CAP 64
++#endif
+ #define LOAD_PAIR_ALIAS (-1)
+ typedef struct {
+     uint64_t pair_id;
+@@ -1120,6 +1132,10 @@ const char *overlay_loader_last_msg(void) { return s_last_msg; }
+  * (region ran interpreted forever, no diagnostic). Found by the ABI-sweep
+  * negative test. scan_one_cache_dir now shouts if even 4096 is hit. */
+ #define CACHE_IDX_CAP 4096
++#ifdef PSX_CONSOLE
++#undef CACHE_IDX_CAP
++#define CACHE_IDX_CAP 64
++#endif
+ enum { CACHE_TIER_UNKNOWN = 0, CACHE_TIER_TCC = 1, CACHE_TIER_GCC = 2 };
+ typedef struct {
+     uint32_t region_start;
+@@ -2882,6 +2898,10 @@ void overlay_loader_rescan(void) {
+  * ceiling; once dll_already_loaded() lost track, a rescan could double-register
+  * candidates. Match the cache-index capacity used by the loader. */
+ #define MAX_LOADED_DLLS 4096
++#ifdef PSX_CONSOLE
++#undef MAX_LOADED_DLLS
++#define MAX_LOADED_DLLS 16
++#endif
+ static char s_loaded_paths[MAX_LOADED_DLLS][768];
+ static int  s_nloaded_paths = 0;
+ 
+@@ -3967,6 +3987,10 @@ typedef struct {
+     uint32_t out_regs[34];   /* r0..r31, hi, lo at exit                        */
+ } FpEnt;
+ #define FP_CAP (1u << 16)   /* ~19 MB with full reg files; ~65K executions     */
++#ifdef PSX_CONSOLE
++#undef FP_CAP
++#define FP_CAP (1u << 6)
++#endif
+ static FpEnt    s_fp[FP_CAP];
+ static uint64_t s_fp_seq = 0;
+ 
+diff --git a/runtime/src/parity_trace.c b/runtime/src/parity_trace.c
+index 3b1692b97..2531bd432 100644
+--- a/runtime/src/parity_trace.c
++++ b/runtime/src/parity_trace.c
+@@ -8,6 +8,10 @@
+ #define PARITY_RING_CAP 131072u  /* power of two; ~128K thread1 events of history
+                                   * so the parked-thread1 divergence is in-window,
+                                   * not just the wedge tail (~7.5 MB ring). */
++#ifdef PSX_CONSOLE
++#undef PARITY_RING_CAP
++#define PARITY_RING_CAP 256u
++#endif
+ 
+ static PSX_BSS ParityEntry s_ring[PARITY_RING_CAP];
+ static uint64_t    s_seq      = 0;
+diff --git a/runtime/src/spu.c b/runtime/src/spu.c
+index dc3589550..604c76f72 100644
+--- a/runtime/src/spu.c
++++ b/runtime/src/spu.c
+@@ -113,12 +113,20 @@ extern uint64_t s_frame_count;
+  * a few hundred audible-voice events per chime second; recomp at <1k total
+  * per chime. 1M gives ~minutes of headroom for game-scene capture too. */
+ #define SPU_EVENT_CAP (1u << 20)
++#ifdef PSX_CONSOLE
++#undef SPU_EVENT_CAP
++#define SPU_EVENT_CAP (1u << 8)
++#endif
+ static SpuEvent  s_events[SPU_EVENT_CAP];
+ static uint32_t  s_event_idx = 0;
+ static uint64_t  s_event_seq = 0;
+ 
+ /* CD input FIFO, fed by the CD-ROM XA decoder at 44.1 kHz stereo. */
+ #define SPU_CD_RING_FRAMES (44100u * 8u)
++#ifdef PSX_CONSOLE
++#undef SPU_CD_RING_FRAMES
++#define SPU_CD_RING_FRAMES (44100u * 1u)
++#endif
+ static int16_t  cd_ring[SPU_CD_RING_FRAMES * 2u];
+ static uint32_t cd_read_pos;
+ static uint32_t cd_write_pos;
+@@ -788,6 +796,10 @@ typedef struct {
+ 
+ /* Sized to the largest spu_render block (main.cpp caps at 2048 frames). */
+ #define SPU_SHADOW_TAP_FRAMES 2048
++#ifdef PSX_CONSOLE
++#undef SPU_SHADOW_TAP_FRAMES
++#define SPU_SHADOW_TAP_FRAMES 32
++#endif
+ static SpuShadowFrameTap s_shadow_tap[SPU_SHADOW_TAP_FRAMES];
+ static int               s_shadow_tap_on = 0;   /* set by spu_render when enabled */
+ static int               s_shadow_tap_frame = 0;
+diff --git a/runtime/src/traps.c b/runtime/src/traps.c
+index d6ea41819..44e6c4ec1 100644
+--- a/runtime/src/traps.c
++++ b/runtime/src/traps.c
+@@ -4,6 +4,7 @@
+  * Phase 2 expects MMIO abort before any trap fires.
+  */
+ 
++#include "psx_le.h"
+ #include "cpu_state.h"
+ #include "psx_bss.h"
+ #include "psx_runtime.h"   /* fix B: psx_exc_escape_reason_t + g_exc_escape_reason */
+@@ -222,6 +223,10 @@ void psx_ra_tripwire(CPUState *cpu, uint32_t prev_ra, uint32_t pc, uint32_t site
+ }
+ 
+ static void trap_crash(const char* msg) {
++#ifdef PSX_CONSOLE
++    { extern void psx_console_fatal(const char *msg) __attribute__((noreturn));
++      psx_console_fatal(msg); }
++#endif
+     FILE* cf = fopen("psx_crash.txt", "w");
+     if (cf) { fprintf(cf, "%s\n", msg); fclose(cf); }
+     /* Full ring dump, then halt-and-serve (debug builds) / exit(1)
+@@ -1317,7 +1322,7 @@ void psx_unknown_dispatch(CPUState* cpu, uint32_t addr, uint32_t phys) {
+                                 "\n  RAM scan for 0x%08X:\n", needles[n]);
+                 for (uint32_t off = 0; off + 4 <= 2u * 1024u * 1024u; off += 4) {
+                     uint32_t word;
+-                    memcpy(&word, ram + off, sizeof(word));
++                    word = psx_le32(ram + off);
+                     if (word != needles[n]) continue;
+                     pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos,
+                                     "    RAM[0x%08X] = 0x%08X\n",

@@ -90,17 +90,6 @@ void psx_frontend_on_savestate_loaded(void) {}
 int psx_mod_set_load_acceleration(uint32_t mult, uint32_t a, uint32_t b) { (void)mult; (void)a; (void)b; return 0; }
 int psx_mod_set_disc_speed(uint32_t divisor, uint32_t a) { (void)divisor; (void)a; return 0; }
 
-/* 32-bit PPC has no 8-byte atomics; the runtime uses them for counters read
- * from the same thread, so plain accesses under an interrupt lock are enough. */
-#include <ogc/machine/processor.h>
-uint64_t __atomic_load_8(const volatile void *p, int mo)
-{ (void)mo; uint32_t l; _CPU_ISR_Disable(l); uint64_t v = *(const volatile uint64_t *)p; _CPU_ISR_Restore(l); return v; }
-void __atomic_store_8(volatile void *p, uint64_t v, int mo)
-{ (void)mo; uint32_t l; _CPU_ISR_Disable(l); *(volatile uint64_t *)p = v; _CPU_ISR_Restore(l); }
-
-uint64_t __atomic_fetch_add_8(volatile void *p, uint64_t v, int mo)
-{ (void)mo; uint32_t l; _CPU_ISR_Disable(l); uint64_t o = *(volatile uint64_t *)p; *(volatile uint64_t *)p = o + v; _CPU_ISR_Restore(l); return o; }
-
 /* ---- more debug/trace/netplay/overlay hooks ---- */
 uint64_t g_dispatch_static_hits;
 volatile uint32_t g_psx_last_fn_entry;
@@ -127,12 +116,16 @@ void *psx_overlay_posix_library_symbol(void *h, const char *n) { (void)h; (void)
 void *psx_overlay_posix_library_entry(void *h, uint32_t e) { (void)h; (void)e; return 0; }
 void psx_overlay_posix_library_close(void *h) { (void)h; }
 
-/* Host fibers back only the legacy LLE scheduler; the HLE TCB scheduler is the
- * default and is what runs here. */
+/* Host fibers back only the legacy LLE scheduler, which no console build uses
+ * (common/game.c selects the HLE TCB scheduler). "No current fiber" keeps the
+ * runtime on its direct longjmp path; anything that would really need one stops
+ * with a message. */
 #include <stdlib.h>
+extern void psx_console_fatal(const char *msg) __attribute__((noreturn));
 typedef void *psx_fiber_t;
-psx_fiber_t psx_fiber_current(void) { abort(); }
-void psx_fiber_switch(psx_fiber_t t) { (void)t; abort(); }
-psx_fiber_t psx_fiber_create(size_t sz, void (*entry)(void *), void *arg) { (void)sz; (void)entry; (void)arg; abort(); }
+psx_fiber_t psx_fiber_current(void) { return 0; }
+psx_fiber_t psx_fiber_convert_thread(void) { return 0; }
+void psx_fiber_switch(psx_fiber_t t) { (void)t; psx_console_fatal("fiber switch is not supported"); }
+psx_fiber_t psx_fiber_create(size_t sz, void (*entry)(void *), void *arg)
+{ (void)sz; (void)entry; (void)arg; psx_console_fatal("fiber create is not supported"); }
 void psx_fiber_destroy(psx_fiber_t f) { (void)f; }
-psx_fiber_t psx_fiber_convert_thread(void) { abort(); }

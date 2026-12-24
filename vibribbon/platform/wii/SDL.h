@@ -81,7 +81,6 @@ static inline uint64_t SDL_GetPerformanceCounter(void) { return gettime(); }
 static inline uint64_t SDL_GetPerformanceFrequency(void) { return TB_TIMER_CLOCK * 1000ULL; }
 static inline uint32_t SDL_GetTicks(void) { return (uint32_t)ticks_to_millisecs(gettime()); }
 static inline uint64_t SDL_GetTicks64(void) { return ticks_to_millisecs(gettime()); }
-extern void udelay(unsigned int us);
-static inline void SDL_Delay(uint32_t ms) { udelay(ms * 1000u); }
+static inline void SDL_Delay(uint32_t ms) { usleep(ms * 1000u); }
 
 #endif
