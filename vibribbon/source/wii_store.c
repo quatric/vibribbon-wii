@@ -11,7 +11,7 @@
 void psx_store_word_direct(CPUState *cpu, uint32_t addr, uint32_t val)
 {
     uint32_t phys;
-    if (psx_store_inline_ok(addr, 4u, &phys) && phys != 0x00079D44u) {   /* the runtime's D44 probe */
+    if (psx_store_inline_ok(addr, 4u, &phys) && phys != 0x00079D44u) { /* the runtime's D44 probe */
         g_guest_store_count++;
         uint32_t le = __builtin_bswap32(val);
         memcpy(g_psx_ram + phys, &le, 4);

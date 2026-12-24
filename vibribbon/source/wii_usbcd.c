@@ -22,14 +22,14 @@
 #include "usbcd.h"
 #include "wii_host.h"
 
-#define CHUNK     USBCD_MAX_READ_SECTORS   /* sectors per drive read */
-#define NCHUNK    32                        /* 1.2 MB, 6.8 s of audio */
-#define AHEAD     (16 * CHUNK)              /* read this far past the last request */
+#define CHUNK  USBCD_MAX_READ_SECTORS /* sectors per drive read */
+#define NCHUNK 32                     /* 1.2 MB, 6.8 s of audio */
+#define AHEAD  (16 * CHUNK)           /* read this far past the last request */
 
 typedef struct {
-    uint32_t lba;      /* first sector */
-    uint32_t count;    /* sectors held, 0 if empty */
-    uint32_t used;     /* last use, for replacement */
+    uint32_t lba;   /* first sector */
+    uint32_t count; /* sectors held, 0 if empty */
+    uint32_t used;  /* last use, for replacement */
     uint8_t *data;
 } chunk_t;
 
@@ -39,27 +39,27 @@ static lwp_t s_thread = LWP_THREAD_NULL;
 static chunk_t s_chunk[NCHUNK];
 static uint32_t s_clock;
 
-static cd_toc_t s_toc;              /* valid while s_ready */
-static volatile int s_ready;        /* an audio disc is in and its TOC read */
-static volatile int s_stop, s_stopped;   /* shutting down */
-static volatile int s_event;        /* WII_USBCD_INSERTED / _REMOVED for the frame hook */
-static uint32_t s_gen;              /* bumped per disc: stale reads are dropped */
+static cd_toc_t s_toc;                 /* valid while s_ready */
+static volatile int s_ready;           /* an audio disc is in and its TOC read */
+static volatile int s_stop, s_stopped; /* shutting down */
+static volatile int s_event;           /* WII_USBCD_INSERTED / _REMOVED for the frame hook */
+static uint32_t s_gen;                 /* bumped per disc: stale reads are dropped */
 
-static uint32_t s_want = UINT32_MAX;   /* sector the emulated drive waits for */
+static uint32_t s_want = UINT32_MAX; /* sector the emulated drive waits for */
 static int s_want_failed;
-static uint32_t s_last = UINT32_MAX;   /* last sector served: read ahead from here */
+static uint32_t s_last = UINT32_MAX; /* last sector served: read ahead from here */
 
 static chunk_t *find(uint32_t lba)
 {
     for (int i = 0; i < NCHUNK; i++)
-        if (s_chunk[i].count && lba - s_chunk[i].lba < s_chunk[i].count)
-            return &s_chunk[i];
+        if (s_chunk[i].count && lba - s_chunk[i].lba < s_chunk[i].count) return &s_chunk[i];
     return NULL;
 }
 
 static void drop_cache(void)
 {
-    for (int i = 0; i < NCHUNK; i++) s_chunk[i].count = 0;
+    for (int i = 0; i < NCHUNK; i++)
+        s_chunk[i].count = 0;
     s_want = UINT32_MAX;
     s_last = UINT32_MAX;
 }
@@ -70,7 +70,7 @@ static uint32_t next_fetch(void)
 {
     if (s_want != UINT32_MAX) return s_want;
     if (s_last == UINT32_MAX) return UINT32_MAX;
-    for (uint32_t l = s_last; l < s_last + AHEAD && l < s_toc.leadout; ) {
+    for (uint32_t l = s_last; l < s_last + AHEAD && l < s_toc.leadout;) {
         chunk_t *c = find(l);
         if (!c) return l;
         l = c->lba + c->count;
@@ -87,8 +87,11 @@ static int fetch(uint32_t lba, uint32_t gen)
     if (lba >= s_toc.leadout) return USBCD_EINVAL;
     if (n > s_toc.leadout - lba) n = s_toc.leadout - lba;
     LWP_MutexLock(s_lock);
-    for (uint32_t i = 1; i < n; i++)          /* stop before what is already cached */
-        if (find(lba + i)) { n = i; break; }
+    for (uint32_t i = 1; i < n; i++) /* stop before what is already cached */
+        if (find(lba + i)) {
+            n = i;
+            break;
+        }
     LWP_MutexUnlock(s_lock);
     int r = usbcd_read_audio(lba, n, buf);
     LWP_MutexLock(s_lock);
@@ -131,18 +134,24 @@ static void set_ready(int ready)
 static void *drive_thread(void *arg)
 {
     (void)arg;
-    int armed = 0;        /* the drive was seen without a disc: the next disc counts */
+    int armed = 0; /* the drive was seen without a disc: the next disc counts */
     int found = 0;
     while (!s_stop) {
         if (!usbcd_is_open()) {
             if (s_ready) set_ready(0);
             found = 0;
-            if (!usbcd_probe()) { usleep(500 * 1000); continue; }
+            if (!usbcd_probe()) {
+                usleep(500 * 1000);
+                continue;
+            }
             wii_log("usbcd: %s\n", usbcd_name());
         }
         if (!s_ready) {
             int r = usbcd_test_unit_ready();
-            if (r < 0) { usbcd_close(); continue; }
+            if (r < 0) {
+                usbcd_close();
+                continue;
+            }
             if (r != USBCD_OK) {
                 cd_sense_t s = usbcd_last_sense();
                 if (disc_absent() || s.key == 0x06) armed = 1;
@@ -150,11 +159,14 @@ static void *drive_thread(void *arg)
                 usleep(500 * 1000);
                 continue;
             }
-            if (!found) {         /* a disc was already in when the drive turned up */
+            if (!found) { /* a disc was already in when the drive turned up */
                 found = 1;
                 wii_log("usbcd: disc already in; take it out and put it back to use it\n");
             }
-            if (!armed) { usleep(500 * 1000); continue; }
+            if (!armed) {
+                usleep(500 * 1000);
+                continue;
+            }
             cd_toc_t toc;
             if (usbcd_read_toc(&toc) != USBCD_OK || toc.audio_count == 0) {
                 wii_log("usbcd: no audio tracks on this disc\n");
@@ -173,12 +185,12 @@ static void *drive_thread(void *arg)
         LWP_MutexLock(s_lock);
         uint32_t lba = next_fetch(), gen = s_gen;
         if (lba == UINT32_MAX) {
-            struct timespec ts = { 0, 500 * 1000 * 1000 };
+            struct timespec ts = {0, 500 * 1000 * 1000};
             LWP_CondTimedWait(s_cond, s_lock, &ts);
             LWP_MutexUnlock(s_lock);
             /* idle: is the disc still there? */
-            if (usbcd_test_unit_ready() != USBCD_OK && (disc_absent() || usbcd_last_sense().key == 0x06 ||
-                                                         !usbcd_is_open())) {
+            if (usbcd_test_unit_ready() != USBCD_OK &&
+                (disc_absent() || usbcd_last_sense().key == 0x06 || !usbcd_is_open())) {
                 wii_log("usbcd: music CD out\n");
                 set_ready(0);
                 armed = 1;
@@ -216,11 +228,14 @@ void wii_usbcd_init(void)
     }
     for (int i = 0; i < NCHUNK; i++) {
         s_chunk[i].data = (uint8_t *)memalign(32, CHUNK * CD_FRAME_BYTES);
-        if (!s_chunk[i].data) { wii_log("usbcd: out of memory\n"); return; }
+        if (!s_chunk[i].data) {
+            wii_log("usbcd: out of memory\n");
+            return;
+        }
     }
     LWP_MutexInit(&s_lock, false);
     LWP_CondInit(&s_cond);
-    LWP_CreateThread(&s_thread, drive_thread, NULL, NULL, 16384, 70);   /* above the guest's 64 */
+    LWP_CreateThread(&s_thread, drive_thread, NULL, NULL, 16384, 70); /* above the guest's 64 */
 }
 
 /* Before leaving: stop the drive thread between transfers, then close the
@@ -232,7 +247,8 @@ void wii_usbcd_shutdown(void)
     LWP_MutexLock(s_lock);
     LWP_CondBroadcast(s_cond);
     LWP_MutexUnlock(s_lock);
-    for (int i = 0; i < 100 && !s_stopped; i++) usleep(10000);
+    for (int i = 0; i < 100 && !s_stopped; i++)
+        usleep(10000);
     usbcd_close();
 }
 
@@ -270,14 +286,14 @@ int wii_usbcd_read(uint32_t lba, uint8_t *out)
             c->used = ++s_clock;
             s_last = lba;
             if (s_want == lba) s_want = UINT32_MAX;
-            LWP_CondBroadcast(s_cond);        /* read further ahead */
+            LWP_CondBroadcast(s_cond); /* read further ahead */
             ok = 1;
             break;
         }
         s_want = lba;
         s_want_failed = 0;
         LWP_CondBroadcast(s_cond);
-        struct timespec ts = { 0, 500 * 1000 * 1000 };
+        struct timespec ts = {0, 500 * 1000 * 1000};
         LWP_CondTimedWait(s_cond, s_lock, &ts);
         if (s_want_failed) break;
     }

@@ -21,10 +21,10 @@ extern int psx_in_device_service;
 extern uint64_t g_spu_render_cycle;
 extern uint32_t g_spu_render_step;
 
-#define CYCLES_PER_FRAME 768u           /* 33.8688 MHz / 44100 Hz */
-#define DMA_FRAMES       256            /* 5.3 ms per DMA block at 48 kHz */
-#define RING_FRAMES      8192           /* power of two */
-#define RENDER_MAX       512             /* frames per spu_render call */
+#define CYCLES_PER_FRAME 768u /* 33.8688 MHz / 44100 Hz */
+#define DMA_FRAMES       256  /* 5.3 ms per DMA block at 48 kHz */
+#define RING_FRAMES      8192 /* power of two */
+#define RENDER_MAX       512  /* frames per spu_render call */
 
 static int16_t s_dma[2][DMA_FRAMES * 2] __attribute__((aligned(32)));
 static int s_dma_cur;
@@ -40,7 +40,7 @@ static uint32_t s_last_out;
 static uint64_t s_origin, s_rendered;
 static int s_started;
 static unsigned s_stat_frames;
-static uint32_t s_phase;                /* 16.16 position between s_prev and the next frame */
+static uint32_t s_phase; /* 16.16 position between s_prev and the next frame */
 static int16_t s_prev[2];
 #define STEP ((uint32_t)((44100ull << 16) / 48000u))
 
@@ -55,7 +55,8 @@ static void dma_done(void)
     if (n) s_last_out = out[n - 1];
     if (n < DMA_FRAMES) {
         /* hold the last frame rather than clicking to zero */
-        for (uint32_t i = n; i < DMA_FRAMES; i++) out[i] = s_last_out;
+        for (uint32_t i = n; i < DMA_FRAMES; i++)
+            out[i] = s_last_out;
         if (s_wr != 0) s_underruns++;
     }
     s_rd = rd + n;
@@ -75,11 +76,13 @@ static int s_wav_on;
 static inline void push(int16_t l, int16_t r)
 {
 #ifdef VIB_WAVDUMP
-    if (s_wav_on && s_wav_n < WAV_FRAMES)
-        s_wav[s_wav_n++] = ((uint32_t)(uint16_t)l << 16) | (uint16_t)r;
+    if (s_wav_on && s_wav_n < WAV_FRAMES) s_wav[s_wav_n++] = ((uint32_t)(uint16_t)l << 16) | (uint16_t)r;
 #endif
     uint32_t wr = s_wr;
-    if (wr - s_rd >= RING_FRAMES) { s_dropped++; return; }
+    if (wr - s_rd >= RING_FRAMES) {
+        s_dropped++;
+        return;
+    }
     /* The audio interface reads big-endian pairs, right channel first. */
     s_ring[wr & (RING_FRAMES - 1)] = ((uint32_t)(uint16_t)r << 16) | (uint16_t)l;
     /* The frame must be in the ring before the DMA interrupt can see it
@@ -96,7 +99,7 @@ static void resample(const int16_t *in, int frames)
     for (int i = 0; i < frames; i++) {
         int16_t l = in[i * 2], r = in[i * 2 + 1];
         while (s_phase < 0x10000u) {
-            int32_t f = (int32_t)(s_phase >> 1);   /* 15 bits keeps the product in 32 */
+            int32_t f = (int32_t)(s_phase >> 1); /* 15 bits keeps the product in 32 */
             push((int16_t)(s_prev[0] + (((l - s_prev[0]) * f) >> 15)),
                  (int16_t)(s_prev[1] + (((r - s_prev[1]) * f) >> 15)));
             s_phase += STEP;
@@ -110,14 +113,18 @@ static void resample(const int16_t *in, int frames)
 static void render_to(uint64_t now)
 {
     static int16_t buf[RENDER_MAX * 2];
-    if (!s_started) { s_origin = now; s_started = 1; return; }
+    if (!s_started) {
+        s_origin = now;
+        s_started = 1;
+        return;
+    }
     if (now < s_origin) return;
     uint64_t target = (now - s_origin) / CYCLES_PER_FRAME;
     if (target <= s_rendered) return;
     uint32_t frames = (uint32_t)(target - s_rendered);
     s_rendered = target;
     s_stat_frames += frames;
-    g_spu_render_cycle = now;       /* CD input due later stays queued */
+    g_spu_render_cycle = now; /* CD input due later stays queued */
     while (frames) {
         int n = frames > RENDER_MAX ? RENDER_MAX : (int)frames;
         spu_render(buf, n);
@@ -133,7 +140,7 @@ static void render_to(uint64_t now)
  * before any other pump. Each renders what it always did, so the SPU sees the
  * same calls. s_pumped is the guest time the pumps have covered. */
 static uint64_t s_pumped;
-static uint32_t s_origin_mod;           /* s_origin % CYCLES_PER_FRAME */
+static uint32_t s_origin_mod; /* s_origin % CYCLES_PER_FRAME */
 
 /* The boundary at which the pumps render sample s_rendered + ahead. */
 static uint64_t sample_due(uint32_t ahead)
@@ -170,8 +177,7 @@ static void pump_boundaries(uint64_t t)
         if (b < first) b = first;
         if (b <= t) {
             render_to(b);
-            if (b >= s_origin)
-                render_run(b, (uint32_t)((t - b) / CYCLES_PER_FRAME));
+            if (b >= s_origin) render_run(b, (uint32_t)((t - b) / CYCLES_PER_FRAME));
         }
     }
     if (t > s_pumped) s_pumped = t;
@@ -241,21 +247,29 @@ void wii_audio_wavdump(unsigned frame)
     done = 1;
     s_wav_on = 0;
     uint8_t *b = (uint8_t *)s_wav;
-    for (unsigned i = 0; i < WAV_FRAMES; i++) {     /* l,r big-endian -> l,r little-endian */
+    for (unsigned i = 0; i < WAV_FRAMES; i++) { /* l,r big-endian -> l,r little-endian */
         uint32_t v = s_wav[i];
-        b[i * 4 + 0] = (uint8_t)(v >> 16); b[i * 4 + 1] = (uint8_t)(v >> 24);
-        b[i * 4 + 2] = (uint8_t)v;         b[i * 4 + 3] = (uint8_t)(v >> 8);
+        b[i * 4 + 0] = (uint8_t)(v >> 16);
+        b[i * 4 + 1] = (uint8_t)(v >> 24);
+        b[i * 4 + 2] = (uint8_t)v;
+        b[i * 4 + 3] = (uint8_t)(v >> 8);
     }
-    static const uint8_t hdr_fmt[] = {
-        'f','m','t',' ', 16,0,0,0, 1,0, 2,0, 0x80,0xBB,0,0, 0x00,0xEE,0x02,0, 4,0, 16,0 };
+    static const uint8_t hdr_fmt[] = {'f',  'm',  't', ' ', 16,   0,    0,    0, 1, 0, 2,  0,
+                                      0x80, 0xBB, 0,   0,   0x00, 0xEE, 0x02, 0, 4, 0, 16, 0};
     uint32_t data = WAV_FRAMES * 4, riff = data + 36;
     uint8_t hdr[44];
     memcpy(hdr, "RIFF", 4);
-    hdr[4] = riff; hdr[5] = riff >> 8; hdr[6] = riff >> 16; hdr[7] = riff >> 24;
+    hdr[4] = riff;
+    hdr[5] = riff >> 8;
+    hdr[6] = riff >> 16;
+    hdr[7] = riff >> 24;
     memcpy(hdr + 8, "WAVE", 4);
     memcpy(hdr + 12, hdr_fmt, sizeof(hdr_fmt));
     memcpy(hdr + 36, "data", 4);
-    hdr[40] = data; hdr[41] = data >> 8; hdr[42] = data >> 16; hdr[43] = data >> 24;
+    hdr[40] = data;
+    hdr[41] = data >> 8;
+    hdr[42] = data >> 16;
+    hdr[43] = data >> 24;
     extern void wii_write_file(const char *path, const void *a, unsigned na, const void *b, unsigned nb);
     wii_write_file("sd:/apps/vibribbon/audio.wav", hdr, sizeof(hdr), b, data);
     free(s_wav);

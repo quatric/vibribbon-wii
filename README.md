@@ -52,7 +52,7 @@ make dist
 ```
 
 `dist/apps/cdplayer/` (`boot.dol`, `meta.xml`, `icon.png`) goes on the SD card
-under `/apps/`. You need devkitPPC, libogc and Python 3
+under `/apps/`. You need devkitPPC, libogc2 and Python 3
 with Pillow (for the icon).
 
 The first build runs `tools/build-mbedtls.sh`. It downloads mbedTLS 3.6.7,
@@ -127,3 +127,15 @@ If you have no network, the same log is written to `sd:/cdplayer.log`.
   other USB port.
 * **Tray won't close from the app.** Slim drives have spring-loaded trays and
   can't pull them back in, so push it shut by hand. Eject still works.
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
+
+---
+
+More open-source projects from [quatric software](https://quatricsoftware.com/).

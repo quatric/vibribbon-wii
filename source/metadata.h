@@ -8,16 +8,16 @@
 #include "usbcd.h"
 
 typedef enum {
-	META_NONE,        /* no disc */
-	META_WAIT_NET,    /* lookup queued until the network is up */
-	META_LOOKUP,      /* request in flight */
-	META_FOUND,       /* from MusicBrainz */
-	META_CACHED,      /* from sd cache */
-	META_NOT_FOUND,
-	META_ERROR,
+    META_NONE,     /* no disc */
+    META_WAIT_NET, /* lookup queued until the network is up */
+    META_LOOKUP,   /* request in flight */
+    META_FOUND,    /* from MusicBrainz */
+    META_CACHED,   /* from sd cache */
+    META_NOT_FOUND,
+    META_ERROR,
 } meta_state_t;
 
-#define DISCID_LEN 29     /* 28 chars + NUL */
+#define DISCID_LEN 29 /* 28 chars + NUL */
 
 void meta_init(void);
 void meta_shutdown(void);
@@ -33,7 +33,7 @@ const char *meta_state_str(meta_state_t s);
  * absolute (LBA + 150); leadout likewise. */
 void meta_discid(int first, int last, u32 leadout, const u32 *offsets, char out[DISCID_LEN]);
 /* Synchronous lookup, used by the debug shell. Returns META_FOUND/NOT_FOUND/ERROR. */
-meta_state_t meta_lookup(int first, int last, u32 leadout, const u32 *offsets, cd_text_t *txt,
-                         char *source, int source_len);
+meta_state_t meta_lookup(int first, int last, u32 leadout, const u32 *offsets, cd_text_t *txt, char *source,
+                         int source_len);
 
 #endif

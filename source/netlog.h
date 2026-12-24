@@ -11,9 +11,9 @@ void dlog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 void netlog_init(bool use_sd);
 void netlog_shutdown(void);
-const char *netlog_ip(void);          /* "" until the network is up */
+const char *netlog_ip(void); /* "" until the network is up */
 bool netlog_client_connected(void);
 /* copies the last n log lines (oldest first) into lines[], returns count */
-int  netlog_tail(char lines[][80], int n);
+int netlog_tail(char lines[][80], int n);
 
 #endif

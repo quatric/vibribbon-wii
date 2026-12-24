@@ -12,13 +12,13 @@
 
 extern void dirty_ram_select_text_image(uint32_t phys_lo, const uint8_t *bytes, uint32_t len);
 
-#define PROG_DECLS(p) \
-    extern int p##_psx_dispatch_game_compiled(CPUState *cpu, uint32_t addr); \
-    extern int p##_psx_dispatch_game_compiled_checked(CPUState *cpu, uint32_t addr); \
-    extern int p##_psx_game_address_in_text(uint32_t addr); \
-    extern int p##_psx_game_is_function_entry(uint32_t addr); \
-    extern int p##_psx_game_text_native_ok(uint32_t addr); \
-    extern int p##_psx_game_text_native_ok_full(uint32_t addr); \
+#define PROG_DECLS(p)                                                                                                  \
+    extern int p##_psx_dispatch_game_compiled(CPUState *cpu, uint32_t addr);                                           \
+    extern int p##_psx_dispatch_game_compiled_checked(CPUState *cpu, uint32_t addr);                                   \
+    extern int p##_psx_game_address_in_text(uint32_t addr);                                                            \
+    extern int p##_psx_game_is_function_entry(uint32_t addr);                                                          \
+    extern int p##_psx_game_text_native_ok(uint32_t addr);                                                             \
+    extern int p##_psx_game_text_native_ok_full(uint32_t addr);                                                        \
     extern void p##_psx_game_code_ranges_each(void (*fn)(uint32_t lo, uint32_t len));
 PROG_DECLS(boot)
 PROG_DECLS(main)
@@ -36,12 +36,18 @@ typedef struct {
     uint32_t lo, len;
 } MainProg;
 
-#define PROG(p) { p##_psx_dispatch_game_compiled, p##_psx_dispatch_game_compiled_checked, \
-                  p##_psx_game_address_in_text, \
-                  p##_psx_game_is_function_entry, p##_psx_game_text_native_ok, \
-                  p##_psx_game_text_native_ok_full, 0, 0, 0 }
-static MainProg s_prog[WII_MAIN_PROGS] = { PROG(main), PROG(title), PROG(kiosk) };
-static int s_cur;   /* program whose reference image is active */
+#define PROG(p)                                                                                                        \
+    {p##_psx_dispatch_game_compiled,                                                                                   \
+     p##_psx_dispatch_game_compiled_checked,                                                                           \
+     p##_psx_game_address_in_text,                                                                                     \
+     p##_psx_game_is_function_entry,                                                                                   \
+     p##_psx_game_text_native_ok,                                                                                      \
+     p##_psx_game_text_native_ok_full,                                                                                 \
+     0,                                                                                                                \
+     0,                                                                                                                \
+     0}
+static MainProg s_prog[WII_MAIN_PROGS] = {PROG(main), PROG(title), PROG(kiosk)};
+static int s_cur; /* program whose reference image is active */
 
 void wii_dispatch_set_text(int prog, uint32_t lo, const uint8_t *img, uint32_t len)
 {
@@ -70,9 +76,12 @@ enum { OP_DISPATCH, OP_OK, OP_OK_FULL };
 static inline int call(int k, int op, CPUState *cpu, uint32_t addr)
 {
     switch (op) {
-    case OP_DISPATCH: return s_prog[k].dispatch(cpu, addr);
-    case OP_OK:       return s_prog[k].ok(addr);
-    default:          return s_prog[k].ok_full(addr);
+    case OP_DISPATCH:
+        return s_prog[k].dispatch(cpu, addr);
+    case OP_OK:
+        return s_prog[k].ok(addr);
+    default:
+        return s_prog[k].ok_full(addr);
     }
 }
 
@@ -114,8 +123,11 @@ static void note_code_pages(void)
     kiosk_psx_game_code_ranges_each(dirty_ram_text_note_code_range);
     dirty_ram_text_code_ranges_done();
 }
-typedef struct { uint32_t addr, seq; int prog1; } OkMemo;   /* prog1: program + 1, 0 if empty */
-static OkMemo s_ok_memo[4096];   /* a menu frame checks ~1000 addresses */
+typedef struct {
+    uint32_t addr, seq;
+    int prog1;
+} OkMemo;                      /* prog1: program + 1, 0 if empty */
+static OkMemo s_ok_memo[4096]; /* a menu frame checks ~1000 addresses */
 static OkMemo s_ok_last;
 
 /* The boot loader's functions all lie in its own text, below the main
@@ -152,13 +164,13 @@ int psx_game_text_native_ok_full(uint32_t addr)
     return try_progs(OP_OK_FULL, 0, addr);
 }
 
-#define COMBINE_ANY(name, field) \
-    int name(uint32_t addr) \
-    { \
-        if (boot_##name(addr)) return 1; \
-        for (int k = 0; k < WII_MAIN_PROGS; k++) \
-            if (s_prog[k].field(addr)) return 1; \
-        return 0; \
+#define COMBINE_ANY(name, field)                                                                                       \
+    int name(uint32_t addr)                                                                                            \
+    {                                                                                                                  \
+        if (boot_##name(addr)) return 1;                                                                               \
+        for (int k = 0; k < WII_MAIN_PROGS; k++)                                                                       \
+            if (s_prog[k].field(addr)) return 1;                                                                       \
+        return 0;                                                                                                      \
     }
 COMBINE_ANY(psx_game_is_function_entry, is_entry)
 

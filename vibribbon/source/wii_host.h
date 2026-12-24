@@ -17,7 +17,7 @@ void wii_exit(int power_off) __attribute__((noreturn));
  * there for the main thread to exit. */
 void wii_exit_poll(uint32_t held_buttons);
 void wii_set_wpad_power_callback(void);
-void wii_stage(int n, const char *what);   /* log a bring-up stage; powers off at VIB_STOP_AT */
+void wii_stage(int n, const char *what); /* log a bring-up stage; powers off at VIB_STOP_AT */
 void wii_dump_ppm(const uint16_t *vram, int x, int y, int w, int h, const char *path);
 void wii_dump_xfb(const char *path);
 
@@ -37,13 +37,13 @@ void wii_present(const uint16_t *vram_1024x512, int x, int y, int w, int h);
 #define WII_USBCD_REMOVED  2
 void wii_usbcd_init(void);
 void wii_usbcd_shutdown(void);
-int  wii_usbcd_take_event(void);
-int  wii_usbcd_read(uint32_t lba, uint8_t *out_2352);
+int wii_usbcd_take_event(void);
+int wii_usbcd_read(uint32_t lba, uint8_t *out_2352);
 
 /* SPU output (wii_audio.c): frames queued at 48 kHz, and cumulative stats. */
 void wii_audio_init(void);
 uint32_t wii_audio_queued(void);
-void wii_audio_stats(unsigned *underruns, unsigned *dropped, unsigned *rendered);  /* SPU frames since last call */
+void wii_audio_stats(unsigned *underruns, unsigned *dropped, unsigned *rendered); /* SPU frames since last call */
 
 #ifdef __cplusplus
 }
