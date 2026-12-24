@@ -1,7 +1,7 @@
 # Headless desktop build of the shared core (the test host).
 #   make -f platform/host/Makefile EXIT_SECONDS=30
 BUILD_GEN := build
-OBJ := build/obj-host
+OBJ := build/obj-host$(if $(EXIT_SECONDS),-exit$(EXIT_SECONDS))
 include common.mk
 
 CC  ?= cc

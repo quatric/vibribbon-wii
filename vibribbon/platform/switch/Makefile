@@ -1,7 +1,7 @@
 # Switch build (devkitA64 + libnx + SDL2).   make switch [EXIT_SECONDS=n]
 BUILD_GEN := build
-OBJ := build/obj-switch
-OUT := build/switch
+OBJ := build/obj-switch$(if $(EXIT_SECONDS),-exit$(EXIT_SECONDS))
+OUT := build/switch$(if $(EXIT_SECONDS),-exit$(EXIT_SECONDS))
 include common.mk
 
 DEVKITPRO ?= /opt/devkitpro

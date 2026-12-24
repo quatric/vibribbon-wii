@@ -55,11 +55,11 @@ HOME leaves the game.
 ## Testing
 
 ```sh
-make wii EXIT_SECONDS=90
+make wii EXIT_SECONDS=150
 DOLPHIN_NOGUI=/path/to/dolphin-emu-nogui tests/run-wii.sh "/path/to/disc folder"
 
 make host EXIT_SECONDS=30     # headless desktop build of the shared code
-build/obj-host/vibribbon-host <folder with openbios.bin and disc/>
+build/obj-host-exit30/vibribbon-host <folder with openbios.bin and disc/>
 ```
 
 The Wii test needs a [dolphin-felk](https://github.com/Felk/dolphin) build for
@@ -69,6 +69,8 @@ its scripting.
 
 - **Shared core (desktop build):** boots from the disc image to the title and
   language screen, with sound and input.
-- **Wii:** builds, boots and draws in dolphin-felk. Far slower than full speed.
+- **Wii:** boots in dolphin-felk and draws the game's opening, but runs far
+  below full speed (roughly 6 frames a second; PAL needs 50), so it is not
+  playable yet. Not run on a real console.
 - **Wii U and Switch:** build only. Not run on a console or an emulator.
 - **Not done:** building levels from your own audio CDs, memory card saves.

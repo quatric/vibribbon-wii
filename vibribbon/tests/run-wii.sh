@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boot the Wii build in a headless dolphin-felk and check that the game draws
-# frames and plays sound. Build first with: make wii EXIT_SECONDS=90
+# frames and plays sound. Build first with: make wii EXIT_SECONDS=150
 #   DOLPHIN_NOGUI=<path to dolphin-emu-nogui> tests/run-wii.sh <disc dir>
 # <disc dir> holds the .cue and .bin files. Output lands in build/test-wii.
 set -euo pipefail
@@ -12,7 +12,7 @@ APP="$OUT/sd/apps/vibribbon"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/user/Config" "$APP/disc"
-cp "$HERE/build/wii/boot.dol" "$APP/"
+cp "$HERE/build/wii-exit150/boot.dol" "$APP/"
 cp "$HERE/build/psxrecomp/bios/openbios.bin" "$APP/"
 cp "$DISC"/*.cue "$DISC"/*.bin "$APP/disc/"
 cat > "$OUT/user/Config/Dolphin.ini" <<EOF
@@ -52,4 +52,6 @@ cat "$APP/log.txt"
 grep -q '^FATAL' "$APP/log.txt" && { echo "FAIL: fatal error"; exit 1; }
 FRAMES=$(sed -n 's/^watchdog: done after \([0-9]*\) frames.*/\1/p' "$APP/log.txt")
 [ "${FRAMES:-0}" -ge 300 ] || { echo "FAIL: only ${FRAMES:-0} frames"; exit 1; }
-echo "PASS: $FRAMES frames; screenshots in $OUT"
+# The BIOS intro is 640 wide; the game switches to 512.
+grep -q 'display 512x' "$APP/log.txt" || { echo "FAIL: never reached the game's screen ($FRAMES frames)"; exit 1; }
+echo "PASS: $FRAMES frames, game screen reached; screenshots in $OUT"

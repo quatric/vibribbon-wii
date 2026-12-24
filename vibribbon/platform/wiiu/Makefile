@@ -1,7 +1,7 @@
 # Wii U build (devkitPPC + wut + SDL2).   make wiiu [EXIT_SECONDS=n]
 BUILD_GEN := build
-OBJ := build/obj-wiiu
-OUT := build/wiiu
+OBJ := build/obj-wiiu$(if $(EXIT_SECONDS),-exit$(EXIT_SECONDS))
+OUT := build/wiiu$(if $(EXIT_SECONDS),-exit$(EXIT_SECONDS))
 include common.mk
 
 DEVKITPRO ?= /opt/devkitpro

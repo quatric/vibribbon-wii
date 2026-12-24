@@ -1,7 +1,7 @@
 # Wii build (devkitPPC + libogc).   make wii [EXIT_SECONDS=n]
 BUILD_GEN := build
-OBJ := build/obj-wii
-OUT := build/wii
+OBJ := build/obj-wii$(if $(EXIT_SECONDS),-exit$(EXIT_SECONDS))
+OUT := build/wii$(if $(EXIT_SECONDS),-exit$(EXIT_SECONDS))
 include common.mk
 
 DEVKITPRO ?= /opt/devkitpro

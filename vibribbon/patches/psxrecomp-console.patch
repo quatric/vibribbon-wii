@@ -247,10 +247,18 @@ index 9008c0945..af290ee80 100644
  
  /* Audibility threshold shared with snesrecomp's dropped_audible metric:
 diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
-index 47c9272ff..6d4b9d931 100644
+index 47c9272ff..619a6162f 100644
 --- a/runtime/src/cdrom.c
 +++ b/runtime/src/cdrom.c
-@@ -222,6 +222,10 @@ static int read_delay;
+@@ -10,6 +10,7 @@
+  * processes events natively.
+  */
+ 
++#include "psx_le.h"
+ #include "cdrom.h"
+ #include "cdrom_irq.h"
+ #include "cdrom_lid.h"
+@@ -222,6 +223,10 @@ static int read_delay;
   * lateness (buffer_cycle - due_cycle) from guest/controller backpressure
   * (IRQ arm/presentation after the buffer already exists). */
  #define CD_TIMING_CAP 4096u
@@ -261,6 +269,15 @@ index 47c9272ff..6d4b9d931 100644
  #define CDT_DATA      0x01u
  #define CDT_DMA       0x02u
  #define CDT_PENDED    0x04u
+@@ -3094,7 +3099,7 @@ uint32_t cdrom_dma_read(void) {
+     int got = 0;
+     if ((request_reg & CDROM_REQUEST_BFRD) && rb_available() &&
+         RB_.pos + 4 <= RB_.size) {
+-        memcpy(&val, RB_.data + RB_.pos, 4);
++        val = psx_le32(RB_.data + RB_.pos);
+         RB_.pos += 4;
+         got = 1;
+     }
 diff --git a/runtime/src/crash_trace.c b/runtime/src/crash_trace.c
 index ffc837ebd..4b294d85d 100644
 --- a/runtime/src/crash_trace.c
